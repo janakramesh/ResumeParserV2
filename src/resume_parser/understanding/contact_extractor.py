@@ -91,6 +91,7 @@ ADDRESS_LABEL_GROUPS = {
     "other": (
         "home address",
         "correspondence address",
+        "address for correspondence",
         "contact address",
         "mailing address",
         "communication address",

@@ -14,3 +14,9 @@ pillow
 
 # phone number extraction
 phonenumbers
+
+# API Framework
+fastapi 
+uvicorn 
+python-multipart
+httpx

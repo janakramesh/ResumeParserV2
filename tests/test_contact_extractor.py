@@ -165,6 +165,22 @@ class TestAddressExtraction(unittest.TestCase):
             "Hyderabad, Telangana"
         )
 
+    def test_address_for_correspondence_label(self):
+        text = """
+        SAIKUMAR SINGAMSETTY
+        Address for Correspondence:
+        Door No:10/687,Bellum Mundy Street,
+        Pin no – 516001,Kadapa(Dist),
+        Andhrapradesh
+        Personal Details
+        Date of Birth: 15.03.1996
+        """
+
+        self.assertIn(
+            "Bellum Mundy Street",
+            extract_address(text),
+        )
+
     def test_address_keyword_inside_personal_details(self):
         text = """
         JOHN DAVIS

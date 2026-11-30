@@ -182,7 +182,7 @@ def extract_structured_fields(
         name = _extract_name(
             "\n".join(
                 sections.get(section, "") or ""
-                for section in ("personal_information", "objective")
+                for section in ("summary", "personal_information", "objective")
             )
         )
 

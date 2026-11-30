@@ -30,7 +30,7 @@ def normalize_heading(line: str) -> str:
     line = re.sub(r"^#{1,6}\s*", "", line)
 
     # Remove common bullet prefixes
-    line = re.sub(r"^[-*•▪]\s*", "", line)
+    line = re.sub(r"^[-*•▪]\s*", "", line)
 
     # Remove numbered prefixes: 1. Education, (1) Education
     line = re.sub(

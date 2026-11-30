@@ -235,6 +235,68 @@ TRAINING and INTERNSHIP
             "Software Engineer\nBuilt reliable services.",
         )
 
+    def test_pipe_delimited_single_line_resume_splits_at_headings(self):
+        text = (
+            "SAIKUMAR SINGAMSETTY | E-Mail: saikumar@example.com | "
+            "Mobile: +91-9000000000 | Skills: Python, SQL | "
+            "Objective | Seeking a Business Analyst role. | "
+            "Academic Record | B.Tech, Lovely Professional University | "
+            "Projects | Customer Analytics project | "
+            "Professional Experience | Business Analyst at Focify Solutions"
+        )
+
+        result = split_sections(text)
+
+        self.assertIn("SAIKUMAR SINGAMSETTY", result["header"])
+        self.assertIn("Python, SQL", result["technical_skills"])
+        self.assertIn("Seeking a Business Analyst role", result["objective"])
+        self.assertIn("B.Tech", result["education"])
+        self.assertIn("Customer Analytics project", result["projects"])
+        self.assertIn("Business Analyst at Focify Solutions", result["experience"])
+
+    def test_single_line_with_unrecognized_pipe_text_is_preserved(self):
+        text = "Candidate | Has strong communication skills | Based in Seattle"
+
+        result = split_sections(text)
+
+        self.assertEqual(result["header"], text)
+
+    def test_decorated_resume_heading_aliases_split_sections(self):
+        text = """SYNOPSIS
+Business Analyst with three years of experience.
+ Core competencies include:
+Agile, SQL, UAT.
+TECHNICAL PROFICIENCY MATRIX
+Jira, Bugzilla, MySQL.
+CERTIFICATIONS
+Azure Fundamentals.
+EDUCATION/CREDENTIALS
+Bachelor of Engineering.
+CAREER CONTOUR
+Organized an annual event.
+PROJECT CONTOUR
+Business Analyst, Company A, 2021-present.
+PROJECT RESPONSIBILITIES
+Managed UAT and stakeholder communications.
+PERSONAL DOSSIER
+Languages: English, Hindi.
+"""
+
+        result = split_sections(text)
+
+        self.assertIn("Business Analyst with three years", result["summary"])
+        self.assertIn("Agile, SQL, UAT.", result["technical_skills"])
+        self.assertIn("Jira, Bugzilla, MySQL.", result["technical_skills"])
+        self.assertIn("Azure Fundamentals.", result["certifications"])
+        self.assertIn("Bachelor of Engineering.", result["education"])
+        self.assertIn("Organized an annual event.", result["achievements"])
+        self.assertIn("Business Analyst, Company A", result["experience"])
+        self.assertIn(
+            "Managed UAT and stakeholder communications.",
+            result["experience"],
+        )
+        self.assertIn("Languages: English, Hindi.", result["personal_information"])
+
     def test_internship_with_role_and_dates_stays_in_experience(self):
         text = """
 EXPERIENCE

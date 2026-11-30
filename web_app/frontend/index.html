@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resume Parser V2</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <main class="container">
+        <header>
+            <h1>Resume Parser</h1>
+            <p>Upload, review, edit, and save candidate information.</p>
+        </header>
+
+        <section class="card" aria-labelledby="upload-heading">
+            <h2 id="upload-heading">Resume Upload</h2>
+            <label class="file-picker" for="resume-file">
+                <span id="selected-file">Choose a PDF or DOCX resume</span>
+                <input id="resume-file" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+            </label>
+            <button id="parse-button" type="button">Parse Resume</button>
+            <div id="parse-status" class="status" role="status"></div>
+        </section>
+
+        <section class="card" aria-labelledby="candidate-heading">
+            <h2 id="candidate-heading">Candidate Information</h2>
+            <form id="candidate-form">
+                <fieldset>
+                    <legend>Personal Information</legend>
+                    <label for="name">Full Name</label>
+                    <input id="name" name="name" type="text">
+
+                    <label for="phone_numbers">Phone Number(s)</label>
+                    <textarea id="phone_numbers" name="phone_numbers" rows="2" placeholder="One phone number per line"></textarea>
+
+                    <label for="email">Email</label>
+                    <input id="email" name="email" type="email">
+
+                    <label for="address">Address</label>
+                    <textarea id="address" name="address" rows="2"></textarea>
+                </fieldset>
+
+                <fieldset>
+                    <legend>Social Profiles</legend>
+                    <label for="github">GitHub URL</label>
+                    <input id="github" name="github" type="url">
+
+                    <label for="linkedin">LinkedIn URL</label>
+                    <input id="linkedin" name="linkedin" type="url">
+                </fieldset>
+
+                <fieldset>
+                    <legend>Resume Details</legend>
+                    <label for="education">Education</label>
+                    <textarea id="education" name="education" rows="5"></textarea>
+
+                    <label for="technical_skills">Technical Skills</label>
+                    <textarea id="technical_skills" name="technical_skills" rows="5"></textarea>
+
+                    <label for="experience">Experience</label>
+                    <textarea id="experience" name="experience" rows="7"></textarea>
+                </fieldset>
+
+                <button id="save-button" type="submit">Save Candidate</button>
+                <div id="save-status" class="status" role="status"></div>
+            </form>
+        </section>
+    </main>
+    <script src="/static/script.js"></script>
+</body>
+</html>

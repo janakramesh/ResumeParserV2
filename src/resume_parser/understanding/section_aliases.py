@@ -11,10 +11,12 @@ SECTION_ALIASES = {
         "contact details",
         "personal details",
         "about me",
+        "personal dossier",
     ],
 
     "summary": [
         "summary",
+        "synopsis",
         "professional summary",
         "career summary",
         "profile summary",
@@ -36,9 +38,12 @@ SECTION_ALIASES = {
         "key skills",
         "core skills",
         "technical expertise",
+        "technical proficiency matrix",
         "technologies",
         "skills and competencies",
         "core competencies",
+        "core competencies include",
+        "competencies",
         "areas of expertise",
     ],
 
@@ -61,10 +66,19 @@ SECTION_ALIASES = {
         "training & internship",
         "internships",
         "internship",
+        "project contour",
+        "project responsibilities",
     ],
 
     "education": [
         "education",
+        "educational qualification",
+        "education qualification",
+        "academic record",
+        "education/credentials",
+        "education / credentials",
+        "educational background",
+        "education history",
         "educational qualifications",
         "academic qualifications",
         "academic background",
@@ -103,6 +117,8 @@ SECTION_ALIASES = {
     "achievements": [
         "achievements",
         "key achievements",
+        "career contour",
+        "educational awards and achievements",
         "accomplishments",
         "awards",
         "honors and awards",
@@ -112,6 +128,7 @@ SECTION_ALIASES = {
 
     "languages": [
         "languages",
+        "language",
         "language proficiency",
         "known languages",
     ],
@@ -126,6 +143,7 @@ SECTION_ALIASES = {
         "interests",
         "hobbies",
         "hobbies and interests",
+        "interests and hobbies",
         "interests/hobbies",
     ],
 

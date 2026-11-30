@@ -61,6 +61,22 @@ class TestStructuredFields(unittest.TestCase):
             "214 Mitre Avenue, Park Hill, 3045",
         )
 
+    def test_name_in_summary_precedes_personal_dossier_labels(self):
+        result = extract_structured_fields({
+            "header": "--- PAGE 1 ---",
+            "summary": (
+                "SURAJ U\n"
+                "Mobile: +91-9066274922\n"
+                "Business Analyst with three years of experience."
+            ),
+            "personal_information": (
+                "Date of Birth\n"
+                "19-NOV-1996"
+            ),
+        })
+
+        self.assertEqual(result["name"], "SURAJ U")
+
     def test_primary_phone_field_is_omitted_and_phone_list_is_kept(self):
         result = extract_structured_fields({
             "header": "Jane Doe\njane@example.com"
@@ -92,6 +108,30 @@ II Class - 59%"""
         self.assertIn("M.Sc. (Comp. Sci.)", sections["education"])
         self.assertIn("B.Sc. (Comp. Sci.)", fields["education"])
         self.assertNotIn("Grade %", fields["education"])
+
+    def test_educational_qualification_heading_populates_education(self):
+        sections = split_sections_from_regions([
+            """TECHNICAL SKILLS
+Excel, MS Office, PowerPoint
+EDUCATIONAL QUALIFICATION
+• MBA with 73.7% (First Class) @ Christ College of Engineering and Technology
+Puducherry
+• B.A English @ Achariya Arts and Science College, Puducherry
+EDUCATIONAL AWARDS AND ACHIEVEMENTS
+Completed Course in Computer Application
+EXPERIENCE
+Junior HR Associate at Centurion Software Solutions"""
+        ])
+        fields = extract_structured_fields(sections)
+
+        self.assertIn("MBA with 73.7%", fields["education"])
+        self.assertIn("B.A English", fields["education"])
+        self.assertNotIn("MBA", fields["technical_skills"])
+        self.assertIn(
+            "Completed Course in Computer Application",
+            sections["achievements"],
+        )
+        self.assertIn("Junior HR Associate", fields["experience"])
 
     def test_address_uses_full_resume_and_prefers_permanent_label(self):
         sections = {

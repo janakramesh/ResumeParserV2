@@ -9,6 +9,7 @@ import re
 from collections import defaultdict
 
 from .heading_detector import detect_heading, normalize_heading
+from .section_aliases import SECTION_ALIASES
 
 
 TRAINING_EXPERIENCE_HEADINGS = {
@@ -71,6 +72,21 @@ def _trim_experience_tail(lines: list[str]) -> list[str]:
     return lines[:end]
 
 
+def _expand_inline_heading(segment: str) -> list[str]:
+    """Separate an inline `Heading: content` segment when the heading is known."""
+    for aliases in SECTION_ALIASES.values():
+        for alias in aliases:
+            match = re.match(
+                rf"^\s*({re.escape(alias)})\s*[:：]\s*(.+?)\s*$",
+                segment,
+                re.IGNORECASE,
+            )
+            if match:
+                return [match.group(1), match.group(2)]
+
+    return [segment]
+
+
 def _detect_table_section(lines: list[str], start: int):
     for headers, section_name in TABLE_SECTION_HEADERS.items():
         end = start + len(headers)
@@ -114,11 +130,23 @@ def split_sections(text: str) -> dict[str, str]:
     if not text.strip():
         return {}
 
+    lines = text.splitlines()
+
+    # Some DOCX extraction layouts flatten the entire resume into a single
+    # pipe-delimited paragraph. Split it only when those segments contain
+    # recognized headings, so ordinary table rows and prose remain intact.
+    if len(lines) == 1 and "|" in lines[0]:
+        inline_segments = re.split(r"\s*\|\s*", lines[0])
+        if any(detect_heading(segment) for segment in inline_segments):
+            lines = [
+                expanded
+                for segment in inline_segments
+                for expanded in _expand_inline_heading(segment)
+            ]
+
     sections = defaultdict(list)
 
     current_section = "header"
-
-    lines = text.splitlines()
     line_number = 0
 
     while line_number < len(lines):

@@ -69,6 +69,17 @@ ResumeParserV2/
 5. Place resumes inside the input folder.
 6. Run the application using its entry-point script.
 
+### Web Interface
+
+Install dependencies and start the FastAPI application from the project root:
+
+```text
+python -m pip install -r requirements.txt
+python -m uvicorn web_app.backend.main:app --reload
+```
+
+Open `http://127.0.0.1:8000/` in a browser.
+
 ### Output
 
 The system generates:
