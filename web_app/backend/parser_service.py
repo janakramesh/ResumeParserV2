@@ -7,7 +7,7 @@ from src.resume_parser.extraction_engine import ResumeExtractionEngine
 from src.resume_parser.ingestion.file_scanner import scan_resume_folder
 
 MAX_UPLOAD_SIZE = 10 * 1024 * 1024
-ALLOWED_EXTENSIONS = {".pdf", ".docx"}
+ALLOWED_EXTENSIONS = {".pdf", ".docx", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"}
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -45,7 +45,7 @@ def parse_resume_upload(filename: str, content: bytes) -> dict:
     extension = Path(filename).suffix.lower()
     if extension not in ALLOWED_EXTENSIONS:
         raise ResumeServiceError(
-            "Unsupported file format. Upload a PDF or DOCX resume."
+            "Unsupported file format. Upload a PDF, DOCX, or image resume."
         )
 
     with tempfile.TemporaryDirectory(prefix="resume_parser_upload_") as temp_dir:
@@ -118,6 +118,7 @@ def save_candidate(candidate: dict) -> dict:
                 "education": candidate.get("education", ""),
                 "technical_skills": candidate.get("technical_skills", ""),
                 "experience": candidate.get("experience", ""),
+                "work_experience": candidate.get("work_experience", []),
                 "extraction_metadata": candidate.get("extraction_metadata", {}),
             }
             with candidate_path.open("x", encoding="utf-8") as file:

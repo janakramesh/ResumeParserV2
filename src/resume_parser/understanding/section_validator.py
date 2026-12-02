@@ -21,12 +21,12 @@ SECTION_PATTERNS = {
         r"\b(?:opportunity|position|role)\b",
     ],
     "technical_skills": [
-        r"\b(?:python|java|javascript|c\+\+|sql|html|css|react|django|"
+        r"\b(?:python|java|javascript|c\+\+|sql|html|css|react|django|",
         r"fastapi|tensorflow|pytorch|opencv|docker|git|aws)\b",
         r"[,;|]",
     ],
     "experience": [
-        r"\b(?:developer|engineer|manager|intern|analyst|designer|"
+        r"\b(?:developer|engineer|manager|intern|analyst|designer|",
         r"consultant|technician)\b",
         r"\b(?:responsibilities|developed|managed|implemented|worked)\b",
         r"\b(?:20\d{2}|19\d{2})\s*[-–to]+\s*(?:20\d{2}|present|current)\b",
@@ -46,11 +46,11 @@ SECTION_PATTERNS = {
         r"\b(?:course|completed|issued by)\b",
     ],
     "achievements": [
-        r"\b(?:award|achievement|won|winner|rank|recognized|"
+        r"\b(?:award|achievement|won|winner|rank|recognized|",
         r"honored|honoured)\b",
     ],
     "languages": [
-        r"\b(?:english|hindi|tamil|telugu|malayalam|kannada|"
+        r"\b(?:english|hindi|tamil|telugu|malayalam|kannada|",
         r"french|german|spanish)\b",
         r"\b(?:fluent|proficient|beginner|intermediate|native)\b",
     ],
@@ -59,7 +59,7 @@ SECTION_PATTERNS = {
         r"\bdoi\b",
     ],
     "interests": [
-        r"\b(?:reading|writing|traveling|travelling|music|sports|"
+        r"\b(?:reading|writing|traveling|travelling|music|sports|",
         r"photography|volunteering|hiking)\b",
     ],
     "references": [
@@ -111,7 +111,6 @@ def validate_section(section_name: str, content: str) -> SectionValidation:
         )
 
     score = 40
-    warnings = []
 
     # Check for section-specific content indicators.
     patterns = SECTION_PATTERNS[section_name]

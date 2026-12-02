@@ -6,8 +6,10 @@ from unittest.mock import patch
 import pymupdf
 from docx import Document
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from web_app.backend.main import app
+from src.resume_parser.extractors.ocr_extractor import OCRResult
 
 
 class WebAppTests(unittest.TestCase):
@@ -64,6 +66,43 @@ class WebAppTests(unittest.TestCase):
         data = response.json()
         self.assertEqual(data["file_name"], "sample.docx")
         self.assertEqual(data["file_type"], "DOCX")
+
+    def test_successful_image_upload_uses_existing_ocr_engine(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            image_path = Path(temp_dir) / "resume.png"
+            Image.new("RGB", (800, 1000), "white").save(image_path)
+
+            with patch(
+                "src.resume_parser.extraction_engine.extract_image_text",
+                return_value=OCRResult(
+                    (
+                        "Alex Rivera\n"
+                        "alex.rivera@example.com\n"
+                        "TECHNICAL SKILLS\n"
+                        "Python, FastAPI\n"
+                        "EXPERIENCE\n"
+                        "Software Engineer"
+                    ),
+                    True,
+                    95.0,
+                ),
+            ):
+                response = self.client.post(
+                    "/api/parse-resume",
+                    files={
+                        "file": (
+                            "resume.png",
+                            image_path.read_bytes(),
+                            "image/png",
+                        )
+                    },
+                )
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["file_name"], "resume.png")
+        self.assertEqual(data["file_type"], "IMAGE")
+        self.assertIn("alex.rivera@example.com", data["email"])
 
     def test_invalid_extension_is_rejected(self):
         response = self.client.post(

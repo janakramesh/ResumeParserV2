@@ -13,7 +13,8 @@ class CandidateSaveRequest(BaseModel):
     linkedin: str = Field(default="", max_length=2048)
     education: str = Field(default="", max_length=10000)
     technical_skills: str = Field(default="", max_length=10000)
-    experience: str = Field(default="", max_length=10000)
+    experience: str | list[dict[str, Any]] = Field(default="", max_length=10000)
+    work_experience: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
     extraction_metadata: dict[str, Any] = Field(default_factory=dict)
 
 

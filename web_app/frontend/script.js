@@ -23,7 +23,7 @@ function setLoading(button, element, loading, loadingText) {
 resumeFile.addEventListener("change", () => {
     selectedFile.textContent = resumeFile.files.length
         ? resumeFile.files[0].name
-        : "Choose a PDF or DOCX resume";
+        : "Choose a PDF, DOCX, or image resume";
 });
 
 parseButton.addEventListener("click", async () => {
@@ -77,6 +77,25 @@ function populateForm(data) {
         Array.isArray(data.phone_numbers)
             ? data.phone_numbers.join("\n")
             : "";
+
+    if (Array.isArray(data.work_experience) && data.work_experience.length) {
+        document.querySelector("#experience").value = data.work_experience
+            .map((item) => {
+                const heading = [
+                    item.job_title,
+                    item.company_name,
+                    item.employment_dates,
+                    item.duration == null ? "" : `${item.duration} years`,
+                ].filter(Boolean).join(" | ");
+                const details = [
+                    heading,
+                    item.description,
+                    item.additional_details,
+                ].filter(Boolean).join("\n");
+                return details;
+            })
+            .join("\n\n");
+    }
 }
 
 form.addEventListener("submit", async (event) => {
@@ -98,6 +117,7 @@ form.addEventListener("submit", async (event) => {
         education: document.querySelector("#education").value.trim(),
         technical_skills: document.querySelector("#technical_skills").value.trim(),
         experience: document.querySelector("#experience").value.trim(),
+        work_experience: parsedData.work_experience || [],
         extraction_metadata: {
             file_type: parsedData.file_type || null,
             extraction: parsedData.extraction || {},

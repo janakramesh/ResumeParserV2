@@ -1,5 +1,6 @@
 import sys
 import unittest
+from datetime import date
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -132,6 +133,286 @@ Junior HR Associate at Centurion Software Solutions"""
             sections["achievements"],
         )
         self.assertIn("Junior HR Associate", fields["experience"])
+
+    def test_experience_is_split_into_structured_work_experience_object(self):
+        fields = extract_structured_fields({
+            "experience": (
+                "Software Engineer at Northwind Labs, Seattle, WA\n"
+                "Jan 2022 - Present\n"
+                "- Built and maintained REST APIs.\n"
+                "- Improved deployment reliability.\n"
+                "Team size: 8 engineers."
+            )
+        })
+
+        self.assertEqual(fields["experience"].startswith("Software Engineer"), True)
+        self.assertEqual(len(fields["work_experience"]), 1)
+        record = fields["work_experience"][0]
+        self.assertEqual(record["job_title"], "Software Engineer")
+        self.assertEqual(record["company_name"], "Northwind Labs, Seattle, WA")
+        self.assertNotIn("location", record)
+        self.assertEqual(record["employment_dates"], "Jan 2022 - Present")
+        self.assertIn("REST APIs", record["description"])
+        self.assertIn("Team size", record["additional_details"])
+
+    def test_experience_duration_is_calculated_from_employment_dates(self):
+        fields = extract_structured_fields({
+            "experience": (
+                "Software Engineer at Northwind Labs\n"
+                "Jan 2020 - Jul 2022\n"
+                "- Built internal services."
+            )
+        })
+
+        self.assertEqual(fields["work_experience"][0]["duration"], 2.5)
+
+    def test_present_employment_duration_uses_current_month(self):
+        fields = extract_structured_fields({
+            "experience": (
+                "Software Engineer at Northwind Labs\n"
+                "Jan 2020 - Present\n"
+                "- Built internal services."
+            )
+        })
+
+        months = (date.today().year - 2020) * 12 + date.today().month - 1
+        self.assertEqual(
+            fields["work_experience"][0]["duration"],
+            round(months / 12, 1),
+        )
+
+    def test_unicode_bullet_and_additional_details_section_are_extracted(self):
+        fields = extract_structured_fields({
+            "experience": (
+                "Software Engineer at Northwind Labs\n"
+                "Jan 2020 - Jul 2022\n"
+                "◼ Built internal services.\n"
+                "Additional Details:\n"
+                "Team size: 8 engineers."
+            )
+        })
+
+        record = fields["work_experience"][0]
+        self.assertIn("Built internal services", record["description"])
+        self.assertIn("Team size: 8 engineers", record["additional_details"])
+
+    def test_inline_additional_details_label_is_extracted(self):
+        fields = extract_structured_fields({
+            "experience": (
+                "Engineer at Example Labs\n"
+                "2020 - 2022\n"
+                "- Built APIs.\n"
+                "Additional Details: Led a team of 5."
+            )
+        })
+
+        self.assertIn(
+            "Additional Details: Led a team of 5.",
+            fields["work_experience"][0]["additional_details"],
+        )
+
+    def test_multiple_experiences_are_returned_as_separate_objects(self):
+        fields = extract_structured_fields({
+            "experience": (
+                "Senior Developer at Acme Inc\n"
+                "2022 - Present\n"
+                "- Led platform migration.\n\n"
+                "Junior Developer at Example Corp\n"
+                "2020 - 2022\n"
+                "- Added automated tests."
+            )
+        })
+
+        self.assertEqual(len(fields["work_experience"]), 2)
+        self.assertEqual(fields["work_experience"][0]["company_name"], "Acme Inc")
+        self.assertEqual(fields["work_experience"][1]["company_name"], "Example Corp")
+        self.assertIn("platform migration", fields["work_experience"][0]["description"])
+
+    def test_company_and_location_following_role_are_detected_separately(self):
+        fields = extract_structured_fields({
+            "experience": (
+                "Chief Technology Officer\n"
+                "Denver, Colorado\n"
+                "HealthTech Solutions, Inc.\n"
+                "Jan 2019 - Present\n"
+                "- Led a cross-functional engineering team."
+            )
+        })
+
+        record = fields["work_experience"][0]
+        self.assertEqual(record["job_title"], "Chief Technology Officer")
+        self.assertEqual(
+            record["company_name"],
+            "HealthTech Solutions, Inc., Denver, Colorado",
+        )
+        self.assertNotIn("location", record)
+        self.assertEqual(record["employment_dates"], "Jan 2019 - Present")
+
+    def test_flattened_experience_row_uses_role_company_location_and_dates(self):
+        fields = extract_structured_fields({
+            "experience": (
+                "Lead Software Engineer\t01/2020 - 10/2023\n"
+                "Google LLC\tAustin, Texas\n"
+                "Architected a microservices platform."
+            )
+        })
+
+        record = fields["work_experience"][0]
+        self.assertEqual(record["job_title"], "Lead Software Engineer")
+        self.assertEqual(record["company_name"], "Google LLC, Austin, Texas")
+        self.assertNotIn("location", record)
+        self.assertEqual(record["employment_dates"], "01/2020 - 10/2023")
+
+    def test_wrapped_city_and_state_are_combined_into_company_field(self):
+        fields = extract_structured_fields({
+            "experience": (
+                "Technology Project Volunteer\n"
+                "01/2025 - 04/2025\n"
+                "Tech Aid Worldwide\n"
+                "San Francisco,\n"
+                "California\n"
+                "Led the technology team in setting up laptops."
+            )
+        })
+
+        record = fields["work_experience"][0]
+        self.assertEqual(
+            record["company_name"],
+            "Tech Aid Worldwide, San Francisco, California",
+        )
+        self.assertEqual(record["job_title"], "Technology Project Volunteer")
+
+    def test_location_is_not_misclassified_as_company(self):
+        fields = extract_structured_fields({
+            "experience": (
+                "Systems Analyst\n"
+                "Houston, TX\n"
+                "Sysco\n"
+                "Aug 2020 - Sep 2023\n"
+                "- Redesigned system architecture."
+            )
+        })
+
+        record = fields["work_experience"][0]
+        self.assertEqual(record["company_name"], "Sysco, Houston, TX")
+        self.assertNotIn("location", record)
+
+    def test_description_keeps_wrapped_lines_and_dates_out_of_description(self):
+        fields = extract_structured_fields({
+            "experience": (
+                "Tech Organizer\t05/2025 - Present\n"
+                "Nucleus Connect\tSan Jose, California\n"
+                "Coordinated cloud workshops for 200 attendees, leading to improved\n"
+                "participant confidence in technology utilization.\n"
+                "Supported the backend setup using AWS.\n"
+                "The 2024 migration informed the new workflow."
+            )
+        })
+
+        record = fields["work_experience"][0]
+        self.assertEqual(record["job_title"], "Tech Organizer")
+        self.assertEqual(record["company_name"], "Nucleus Connect, San Jose, California")
+        self.assertEqual(record["employment_dates"], "05/2025 - Present")
+        self.assertIn(
+            "improved participant confidence",
+            record["description"],
+        )
+        self.assertIn("2024 migration", record["description"])
+        self.assertNotIn("05/2025", record["description"])
+
+    def test_description_year_is_not_used_as_employment_date(self):
+        fields = extract_structured_fields({
+            "experience": (
+                "Software Engineer\n"
+                "Northwind Labs\n"
+                "- Improved the 2024 deployment process."
+            )
+        })
+        self.assertEqual(fields["work_experience"][0]["employment_dates"], "")
+
+    def test_page_artifacts_and_achievement_headers_do_not_become_company(self):
+        fields = extract_structured_fields({
+            "experience": (
+                "Software Engineer\n"
+                "Acme Labs\n"
+                "2020 - 2022\n"
+                "--- PAGE 2 ---\n"
+                "KEY ACHIEVEMENTS\n"
+                "- Reduced deployment time by 40%.\n"
+                "1"
+            )
+        })
+
+        self.assertEqual(len(fields["work_experience"]), 1)
+        record = fields["work_experience"][0]
+        self.assertEqual(record["job_title"], "Software Engineer")
+        self.assertEqual(record["company_name"], "Acme Labs")
+        self.assertNotIn("PAGE", record["company_name"])
+        self.assertNotIn("ACHIEVEMENTS", record["job_title"])
+        self.assertIn("Reduced deployment time", record["description"])
+
+    def test_duplicate_experience_blocks_are_deduplicated(self):
+        entry = (
+            "Software Engineer at Acme Labs\n"
+            "2020 - 2022\n"
+            "- Built internal services."
+        )
+        fields = extract_structured_fields({
+            "experience": f"{entry}\n\n{entry}"
+        })
+        self.assertEqual(len(fields["work_experience"]), 1)
+        self.assertEqual(
+            fields["work_experience"][0]["description"],
+            "Built internal services.",
+        )
+
+    def test_description_only_or_page_number_blocks_are_not_emitted(self):
+        fields = extract_structured_fields({
+            "experience": (
+                "Page 3\n"
+                "Achieved a 25% increase in service reliability.\n\n"
+                "Example Company"
+            )
+        })
+        self.assertEqual(fields["work_experience"], [])
+
+    def test_blank_lines_and_ocr_bullets_do_not_split_or_create_records(self):
+        fields = extract_structured_fields({
+            "experience": (
+                "Data Integration Architect\n\n"
+                "Cognizant & Mar 2019- Present Columbus, Ohio\n\n"
+                "+ Designed and implemented ETL processes using PySpark,\n"
+                "reducing data processing time by 40%.\n\n"
+                "Senior ETL Developer\n\n"
+                "Infosys & Feb 2016-Feb 2019 9 Columbus, Ohio\n\n"
+                "° Implemented ETL processes for data integration projects."
+            )
+        })
+
+        self.assertEqual(len(fields["work_experience"]), 2)
+        first, second = fields["work_experience"]
+        self.assertEqual(first["job_title"], "Data Integration Architect")
+        self.assertEqual(first["company_name"], "Cognizant, Columbus, Ohio")
+        self.assertEqual(first["employment_dates"], "Mar 2019- Present")
+        self.assertIn("reducing data processing time", first["description"])
+        self.assertEqual(second["job_title"], "Senior ETL Developer")
+        self.assertEqual(second["company_name"], "Infosys, Columbus, Ohio")
+        self.assertEqual(second["employment_dates"], "Feb 2016-Feb 2019")
+        self.assertIn("Implemented ETL processes", second["description"])
+
+    def test_ocr_location_noise_does_not_contaminate_job_title_or_company(self):
+        fields = extract_structured_fields({
+            "experience": (
+                "Chief Technology Officer Dower, Colerade\n"
+                "HealthTech Solutions, Inc. Jan 2019 - Present\n"
+                "� Directed a cross-functional team of 50+."
+            )
+        })
+
+        record = fields["work_experience"][0]
+        self.assertEqual(record["job_title"], "Chief Technology Officer")
+        self.assertEqual(record["company_name"], "HealthTech Solutions, Inc.")
+        self.assertEqual(record["employment_dates"], "Jan 2019 - Present")
 
     def test_address_uses_full_resume_and_prefers_permanent_label(self):
         sections = {
