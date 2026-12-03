@@ -8,180 +8,34 @@ from .contact_extractor import (
     extract_phone_numbers,
 )
 from .heading_detector import detect_heading
-
-EMAIL_PATTERN = re.compile(
-    r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}",
-    re.IGNORECASE
+from .structured_field_patterns import (
+    EMAIL_PATTERN,
+    URL_PATTERN,
+    INDIAN_PHONE_PATTERN,
+    NON_NAME_LABELS,
+    ROLE_WORDS,
+    PAGE_MARKER_PATTERN,
+    NAME_LABEL_PATTERN,
+    DATE_PATTERN,
+    DATE_RANGE_PATTERN,
+    LOCATION_MARKER_PATTERN,
+    ROLE_LINE_PATTERN,
+    BULLET_PATTERN,
+    US_STATE_CODES,
+    US_STATE_NAMES,
+    NUMERIC_DATE_RANGE_PATTERN,
+    NUMERIC_DATE_PATTERN,
+    LOCATION_SUFFIXES,
+    KNOWN_CITIES,
+    COMPANY_SUFFIX_PATTERN,
+    ROLE_VERB_START_PATTERN,
+    EXPERIENCE_LABEL_PATTERN,
+    ADDITIONAL_DETAILS_PATTERN,
+    EXPERIENCE_NOISE_PATTERNS,
 )
 
-URL_PATTERN = re.compile(
-    r"https?://[^\s<>]+",
-    re.IGNORECASE
-)
 
-# Indian mobile numbers: supports +91, 91, and 10-digit formats.
-INDIAN_PHONE_PATTERN = re.compile(
-    r"(?<!\d)(?:\+91[\s.-]*|91[\s.-]*|0)?"
-    r"[6-9]\d{4}[\s.-]?\d{5}(?!\d)"
-)
 
-NON_NAME_LABELS = {
-    "about", "contents", "cv", "index",
-    "portfolio", "profile", "resume", "volunteering",
-}
-
-ROLE_WORDS = {
-    "analyst", "architect", "consultant",
-    "developer", "director", "engineer",
-    "executive", "leader", "manager",
-    "mentor", "professional", "specialist",
-    "strategist", "technologist",
-    "administrator", "associate", "chief", "coordinator",
-    "head", "intern", "junior", "lead", "officer", "principal",
-    "professor", "researcher", "senior", "supervisor", "technician",
-    "volunteer",
-}
-
-PAGE_MARKER_PATTERN = re.compile(
-    r"^\s*(?:---\s*)?page\s+\d+(?:\s*---)?\s*$",
-    re.IGNORECASE,
-)
-
-NAME_LABEL_PATTERN = re.compile(
-    r"^\s*(?:candidate\s+)?name\s*[:=]\s*",
-    re.IGNORECASE,
-)
-
-DATE_PATTERN = re.compile(
-    r"(?<!\d)"
-    r"(?:"
-    r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|"
-    r"jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|"
-    r"dec(?:ember)?)[a-z]*\s*\d{4}"
-    r"|(?:19|20)\d{2}"
-    r"|present|current"
-    r")"
-    r"(?!\d)",
-    re.IGNORECASE,
-)
-
-DATE_RANGE_PATTERN = re.compile(
-    r"(?P<start>(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|"
-    r"jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|"
-    r"nov(?:ember)?|dec(?:ember)?)[a-z]*\s*\d{4}|(?:19|20)\d{2}))"
-    r"\s*(?:-|–|—|to)\s*"
-    r"(?P<end>(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|"
-    r"jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|"
-    r"nov(?:ember)?|dec(?:ember)?)[a-z]*\s*\d{4}|(?:19|20)\d{2}|"
-    r"present|current))",
-    re.IGNORECASE,
-)
-
-LOCATION_MARKER_PATTERN = re.compile(
-    r"\b(?:remote|hybrid|onsite|[A-Z][A-Za-z .'-]+,\s*[A-Z]{2})\b",
-    re.IGNORECASE,
-)
-
-ROLE_LINE_PATTERN = re.compile(
-    r"\b(?:analyst|architect|assistant|consultant|coordinator|developer|"
-    r"director|engineer|executive|intern|lead|manager|officer|operator|"
-    r"specialist|supervisor|technician|representative|scientist|"
-    r"administrator|designer|researcher|associate|volunteer|organizer|"
-    r"teacher|coach|president|founder|owner|accountant|nurse|"
-    r"officer|scientist|writer|editor|strategist|administrator|"
-    r"cashier|clerk|instructor|educator|therapist|attorney|lawyer|"
-    r"recruiter|designer|technologist|barista|photographer|"
-    r"representative|secretary|mechanic|electrician|plumber|"
-    r"technician|consultant|auditor|researcher|scientist|engineering)\b",
-    re.IGNORECASE,
-)
-
-BULLET_PATTERN = re.compile(
-    r"^\s*(?:[-*+•‣▪◦∙·○°�◼]\s*|\.\s+|\d+[.)]\s*)"
-)
-
-US_STATE_CODES = {
-    "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID",
-    "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS",
-    "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK",
-    "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV",
-    "WI", "WY", "DC",
-}
-
-US_STATE_NAMES = {
-    "alabama", "alaska", "arizona", "arkansas", "california", "colorado",
-    "connecticut", "delaware", "florida", "georgia", "hawaii", "idaho",
-    "illinois", "indiana", "iowa", "kansas", "kentucky", "louisiana",
-    "maine", "maryland", "massachusetts", "michigan", "minnesota",
-    "mississippi", "missouri", "montana", "nebraska", "nevada",
-    "new hampshire", "new jersey", "new mexico", "new york",
-    "north carolina", "north dakota", "ohio", "oklahoma", "oregon",
-    "pennsylvania", "rhode island", "south carolina", "south dakota",
-    "tennessee", "texas", "utah", "vermont", "virginia", "washington",
-    "west virginia", "wisconsin", "wyoming", "district of columbia",
-}
-
-NUMERIC_DATE_RANGE_PATTERN = re.compile(
-    r"(?<!\d)\d{1,2}/(?:19|20)\d{2}\s*(?:-|–|—|to)\s*"
-    r"(?:\d{1,2}/(?:19|20)\d{2}|present|current)(?!\d)",
-    re.IGNORECASE,
-)
-NUMERIC_DATE_PATTERN = re.compile(
-    r"(?<!\d)(?:\d{1,2}/(?:19|20)\d{2}|(?:19|20)\d{2})(?!\d)",
-)
-
-LOCATION_SUFFIXES = {
-    "usa", "us", "u.s.", "u.s.a.", "uk", "united kingdom", "canada",
-    "india", "australia", "germany", "france", "ireland", "singapore",
-    "united arab emirates", "uae",
-}
-
-KNOWN_CITIES = {
-    "Boston", "Denver", "Houston", "Seattle", "San Francisco", "San Jose",
-    "Columbus", "Austin", "Redmond", "Chicago", "New York", "Los Angeles",
-    "Atlanta", "Dallas", "Toronto", "London", "Dublin", "Singapore",
-    "Bengaluru", "Bangalore", "Mumbai", "Delhi", "Chennai", "Pune",
-    "Hyderabad", "Kochi", "Kozhikode", "Kannur",
-}
-
-COMPANY_SUFFIX_PATTERN = re.compile(
-    r"\b(?:inc|incorporated|llc|ltd|limited|corp|corporation|company|"
-    r"co|solutions|technologies|technology|systems|software|services|"
-    r"labs|laboratories|group|holdings|consulting|university|college|"
-    r"bank|health|healthcare|ventures|partners|industries|network)\b",
-    re.IGNORECASE,
-)
-
-ROLE_VERB_START_PATTERN = re.compile(
-    r"^(?:led|lead\s+(?:a|the|our|cross-functional|team)|managed|developed|implemented|designed|built|assisted|"
-    r"worked|collaborated|created|supported|coordinated|participated|"
-    r"executed|enhanced|engineered|optimized|integrated|authored|"
-    r"delivered|facilitated|drove|oversaw|spearheaded|mentored|resolved|"
-    r"analyzed|trained|provided|handled|wrote|responsible\s+for|"
-    r"successfully|achieved|increased|reduced|improved|earned|won|"
-    r"raised|secured|transformed|streamlined|launched|established|"
-    r"introduced|contributed|participated|organized|increased|"
-    r"reorganized)\b",
-    re.IGNORECASE,
-)
-
-EXPERIENCE_LABEL_PATTERN = re.compile(
-    r"^(?:responsibilities|key responsibilities|duties|key achievements|"
-    r"achievements|highlights|selected accomplishments|additional details)"
-    r"\s*:?\s*$",
-    re.IGNORECASE,
-)
-ADDITIONAL_DETAILS_PATTERN = re.compile(
-    r"^additional details\s*:?\s*(?P<value>.*)$",
-    re.IGNORECASE,
-)
-
-EXPERIENCE_NOISE_PATTERNS = (
-    re.compile(r"^(?:---\s*)?page\s+\d+(?:\s*---)?$", re.IGNORECASE),
-    re.compile(r"^\d{1,3}$"),
-    re.compile(r"^(?:powered by|connect to linkedin)\b", re.IGNORECASE),
-    re.compile(r"^(?:https?://|www\.)\S+$", re.IGNORECASE),
-)
 
 
 def _clean_url(url: str) -> str:
@@ -210,7 +64,7 @@ def _extract_name(header: str) -> str:
 
     for line in header.splitlines():
         candidate = NAME_LABEL_PATTERN.sub("", line.strip())
-        candidate = candidate.strip("|•—–- .")
+        candidate = candidate.strip("|â€¢â€”â€“- .")
 
         if not candidate or PAGE_MARKER_PATTERN.fullmatch(candidate):
             continue
@@ -228,7 +82,7 @@ def _extract_name(header: str) -> str:
         tokens = candidate.split()
 
         normalized_tokens = [
-            token.strip(".,'’").replace("-", "").replace("‐", "")
+            token.strip(".,'â€™").replace("-", "").replace("â€", "")
             for token in tokens
         ]
 
@@ -295,7 +149,16 @@ def _extract_phone(text: str) -> str:
 
 
 def _clean_experience_line(line: str) -> str:
-    return re.sub(r"\s+", " ", line.strip()).strip(" |&")
+    # Normalize dash and bullet variants emitted by PDF text extraction.
+    line = re.sub(r"[\u2012-\u2015\u2212]", "-", line)
+    line = re.sub(r"^\s*(?:[-*+]\s*|[\u2022\u25aa\u25fc\u25cf\u25cb\u25c6\u25ba\u2023\u2043]\s*)", "- ", line)
+    # U+FFFD commonly replaces an unrecognized PDF bullet. Its placement at
+    # the start of a line is strong enough evidence to normalize as a bullet.
+    line = re.sub(r"^\s*\ufffd\s*", "- ", line)
+    line = re.sub(r"^\s*\u00e2.{0,8}?\s*", "- ", line)
+    line = re.sub(r"^\s*\?{2,}\s*", "- ", line)
+    line = line.replace("\t", " | ")
+    return re.sub(r"\s+", " ", line.strip()).strip()
 
 
 def _experience_key(value: str) -> str:
@@ -322,6 +185,7 @@ def _strip_location_suffix(text: str, location: str) -> str:
 
 
 def _extract_employment_dates(text: str) -> str:
+    text = text.replace("â€“", "–").replace("â€”", "—")
     numeric_range = NUMERIC_DATE_RANGE_PATTERN.search(text)
     if numeric_range:
         return " ".join(numeric_range.group(0).split())
@@ -386,7 +250,7 @@ def _parse_duration_endpoint(value: str) -> tuple[int, int] | None:
 
 def _calculate_duration_years(employment_dates: str) -> float | None:
     endpoints = re.split(
-        r"\s*(?:-|–|—|\bto\b)\s*",
+        r"\s*(?:-|â€“|â€”|\bto\b)\s*",
         employment_dates,
         maxsplit=1,
         flags=re.IGNORECASE,
@@ -411,7 +275,11 @@ def _is_role_header(line: str) -> bool:
         return False
     if _is_noise_experience_line(cleaned) or EXPERIENCE_LABEL_PATTERN.match(cleaned):
         return False
-    if ROLE_VERB_START_PATTERN.match(cleaned):
+    if ROLE_VERB_START_PATTERN.match(cleaned) or re.match(
+        r"^(?:responsible|focused|oversee|handling|setting|creating|solving|ownership|service\s+delivery|project\s+management|data\s+management)\b",
+        cleaned,
+        re.IGNORECASE,
+    ):
         return False
     if len(cleaned) > 70 or len(cleaned.split()) > 10:
         return False
@@ -431,6 +299,8 @@ def _extract_role_title(line: str, location: str) -> str:
     )
     if not cleaned or ROLE_VERB_START_PATTERN.match(cleaned):
         return ""
+    cleaned = DATE_RANGE_PATTERN.sub("", cleaned)
+    cleaned = NUMERIC_DATE_RANGE_PATTERN.sub("", cleaned).strip(" ,|- ")
     if _is_role_header(cleaned):
         matches = list(ROLE_LINE_PATTERN.finditer(cleaned))
         if matches and "," in cleaned[matches[-1].end():]:
@@ -463,6 +333,8 @@ def _is_company_header(line: str) -> bool:
     cleaned = _clean_experience_line(line)
     if not cleaned or _is_location_line(cleaned) or DATE_PATTERN.search(cleaned):
         return False
+    if cleaned.startswith("- ") or ROLE_VERB_START_PATTERN.match(cleaned):
+        return False
     if _is_noise_experience_line(cleaned) or BULLET_PATTERN.match(cleaned):
         return False
     if COMPANY_SUFFIX_PATTERN.search(cleaned):
@@ -478,13 +350,34 @@ def _is_company_header(line: str) -> bool:
     return any(lower == name or lower.startswith(name + " ") for name in known_companies)
 
 
+def _is_experience_company_header(line: str) -> bool:
+    cleaned = _clean_experience_line(line)
+    if (
+        not _is_company_header(cleaned)
+        or _is_role_header(cleaned)
+        or ROLE_VERB_START_PATTERN.match(cleaned)
+        or len(cleaned.split()) > 8
+    ):
+        return False
+    return not cleaned.endswith((".", "!", "?", ";")) or bool(
+        re.search(
+            r"\b(?:inc|incorporated|corp|corporation|ltd|limited|co)\.$",
+            cleaned,
+            re.IGNORECASE,
+        )
+    )
+
+
 def _has_structured_entry_evidence(lines: list[str]) -> bool:
     text = "\n".join(lines)
     if DATE_PATTERN.search(text):
         return True
     if any(BULLET_PATTERN.match(line) for line in lines):
         return True
-    if any(COMPANY_SUFFIX_PATTERN.search(line) for line in lines):
+    if any(
+        _is_experience_company_header(_clean_experience_line(line))
+        for line in lines
+    ):
         return True
     return len(lines) >= 2
 
@@ -494,21 +387,35 @@ def _split_experience_blocks(experience_text: str) -> list[str]:
     if not text:
         return []
 
-    lines = [
-        line.strip()
-        for line in text.splitlines()
-        if line.strip()
-    ]
-
+    lines = [_clean_experience_line(line) for line in text.splitlines() if line.strip()]
     blocks = []
     current = []
     for line in lines:
-        starts_new_entry = (
-            current
-            and _is_role_header(line)
-            and _has_structured_entry_evidence(current)
+        cleaned = _clean_experience_line(line)
+        current_role = any(_is_role_header(_clean_experience_line(item)) for item in current)
+        current_date = any(
+            DATE_RANGE_PATTERN.search(_clean_experience_line(item))
+            or NUMERIC_DATE_RANGE_PATTERN.search(_clean_experience_line(item))
+            for item in current
         )
-        if starts_new_entry:
+        current_company = any(
+            _is_experience_company_header(_clean_experience_line(item))
+            for item in current
+        )
+        current_details = any(
+            _clean_experience_line(item).startswith("- ")
+            or ROLE_VERB_START_PATTERN.match(_clean_experience_line(item))
+            for item in current
+        )
+        is_company = _is_experience_company_header(cleaned)
+        is_role = _is_role_header(cleaned)
+        starts_new = bool(current) and _has_structured_entry_evidence(current) and (
+            (is_company and current_role and current_details)
+            or (is_role and current_role and current_details)
+            or (is_role and current_company and current_details)
+            or (is_role and current_date and current_details)
+        )
+        if starts_new:
             blocks.append("\n".join(current).strip())
             current = []
         current.append(line)
@@ -588,16 +495,18 @@ def _extract_location(header_text: str, pipe_tokens: list[str]) -> str:
 
 def _extract_experience_details(block: str) -> dict:
     lines = [
-        _clean_experience_line(line.replace("\t", " | "))
+        _clean_experience_line(line)
         for line in block.splitlines()
-        if _clean_experience_line(line.replace("\t", " | "))
+        if _clean_experience_line(line)
         and not _is_noise_experience_line(line)
     ]
     header_candidates = []
     detail_start = len(lines)
     for index, line in enumerate(lines):
         if (
-            BULLET_PATTERN.match(line)
+            line.startswith("- ")
+            or BULLET_PATTERN.match(line)
+            or line.startswith("- ")
             or ROLE_VERB_START_PATTERN.match(line)
             or EXPERIENCE_LABEL_PATTERN.match(line)
         ):
@@ -606,9 +515,19 @@ def _extract_experience_details(block: str) -> dict:
         if index >= 7:
             detail_start = index
             break
+        if re.match(r"^(?:development|strategy|resourcing|budget|client communications|presales)\b", line, re.IGNORECASE):
+            detail_start = index
+            break
         header_candidates.append(line)
 
     employment_dates = _extract_employment_dates("\n".join(header_candidates))
+    # Remove only an actual date range or date-only header from descriptions;
+    # a year mentioned in prose (for example, ?the 2024 migration?) is content.
+    employment_date_lines = {
+        line for line in header_candidates
+        if _extract_employment_dates(line)
+        and _experience_key(_strip_experience_dates(line)) == ""
+    }
     header_text = "\n".join(header_candidates)
     tokens = [
         _clean_experience_line(token)
@@ -695,12 +614,19 @@ def _extract_experience_details(block: str) -> dict:
                 and len(cleaned) <= 80
                 and not cleaned.endswith((".", "!", "?", ";"))
                 and not _is_role_header(cleaned)
+                and not cleaned.startswith("- ")
                 and not ROLE_VERB_START_PATTERN.match(cleaned)
+                and not re.match(
+                    r"^(?:responsible|focused|oversee|handling|setting|creating|solving|ownership|service\s+delivery|project\s+management|data\s+management)\b",
+                    cleaned,
+                    re.IGNORECASE,
+                )
             ):
                 company_name = cleaned
                 break
 
     company_name = _strip_location_suffix(company_name, location)
+    company_name = company_name.rstrip(" ,")
     company_name = re.sub(r"\s*&\s*\d{1,2}\s*$", "", company_name)
     company_name = re.sub(r"\s*[&-]+\s*$", "", company_name).strip()
 
@@ -709,7 +635,7 @@ def _extract_experience_details(block: str) -> dict:
     current_description = ""
     in_additional_details = False
     for line in lines[detail_start:]:
-        if line == employment_dates or not line or _is_noise_experience_line(line):
+        if not line or _is_noise_experience_line(line):
             continue
         cleaned = BULLET_PATTERN.sub("", line).strip()
         additional_details_match = ADDITIONAL_DETAILS_PATTERN.match(cleaned)
@@ -740,7 +666,7 @@ def _extract_experience_details(block: str) -> dict:
                 description_lines.append(current_description)
                 current_description = ""
             detail_lines.append(cleaned)
-        elif BULLET_PATTERN.match(line):
+        elif line.startswith("- ") or BULLET_PATTERN.match(line):
             if current_description:
                 description_lines.append(current_description)
             current_description = cleaned

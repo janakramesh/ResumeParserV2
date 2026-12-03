@@ -57,11 +57,6 @@ SECTION_ALIASES = {
         "professional background",
         "leadership roles",
         "volunteer experience",
-        "people and ops management",
-        "people & ops management",
-        "geographic experience (countries worked for)",
-
-        # Additional aliases
         "training and internship",
         "training & internship",
         "internships",

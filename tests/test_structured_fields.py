@@ -248,6 +248,69 @@ Junior HR Associate at Centurion Software Solutions"""
         self.assertNotIn("location", record)
         self.assertEqual(record["employment_dates"], "Jan 2019 - Present")
 
+    def test_company_and_dates_before_role_stay_in_the_same_experience(self):
+        fields = extract_structured_fields({
+            "experience": (
+                "Northwind Group\n"
+                "May 2023 - Present\n"
+                "Group - Chief Technology Officer\n"
+                "◼ Led a cross-functional engineering team.\n"
+                "Example Corp\n"
+                "Apr 2022 - Feb 2023\n"
+                "Chief Technology Officer\n"
+                "◼ Drove product growth."
+            )
+        })
+
+        self.assertEqual(len(fields["work_experience"]), 2)
+        first, second = fields["work_experience"]
+        self.assertEqual(first["company_name"], "Northwind Group")
+        self.assertEqual(first["job_title"], "Group - Chief Technology Officer")
+        self.assertEqual(first["employment_dates"], "May 2023 - Present")
+        self.assertIsNotNone(first["duration"])
+        self.assertEqual(second["company_name"], "Example Corp")
+        self.assertEqual(second["job_title"], "Chief Technology Officer")
+
+    def test_mojibake_bullets_keep_responsibilities_out_of_header_fields(self):
+        fields = extract_structured_fields({
+            "experience": (
+                "aNumak & Company\n"
+                "Feb 2020 - Apr 2022\n"
+                "Chief Technology Officer\n"
+                "??? Managed 100+ technical resources at aNumak & Company.\n"
+                "??? Led the adoption of AI/ML for analytics."
+            )
+        })
+
+        self.assertEqual(len(fields["work_experience"]), 1)
+        record = fields["work_experience"][0]
+        self.assertEqual(record["company_name"], "aNumak & Company")
+        self.assertEqual(record["job_title"], "Chief Technology Officer")
+        self.assertEqual(record["employment_dates"], "Feb 2020 - Apr 2022")
+        self.assertIn("Managed 100+ technical resources", record["description"])
+        self.assertIn("Led the adoption", record["description"])
+
+    def test_company_then_date_then_role_keeps_wrapped_prior_detail_out(self):
+        fields = extract_structured_fields({
+            "experience": (
+                "Northwind Group\n"
+                "May 2023 - Present\n"
+                "Group - Chief Technology Officer\n"
+                "Managed platform operations.\n"
+                "Example Corp\n"
+                "Apr 2022 - Feb 2023\n"
+                "Senior Project Manager\n"
+                "Led a team of 12."
+            )
+        })
+
+        first, second = fields["work_experience"]
+        self.assertEqual(first["company_name"], "Northwind Group")
+        self.assertEqual(first["employment_dates"], "May 2023 - Present")
+        self.assertEqual(second["company_name"], "Example Corp")
+        self.assertEqual(second["employment_dates"], "Apr 2022 - Feb 2023")
+        self.assertEqual(second["job_title"], "Senior Project Manager")
+
     def test_flattened_experience_row_uses_role_company_location_and_dates(self):
         fields = extract_structured_fields({
             "experience": (

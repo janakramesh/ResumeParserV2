@@ -1,6 +1,8 @@
+import re
 import unittest
 
 from src.resume_parser.understanding.section_validator import (
+    SECTION_PATTERNS,
     validate_section,
     validate_sections,
 )
@@ -58,6 +60,16 @@ class TestSectionValidator(unittest.TestCase):
             "I enjoy listening to music and playing cricket."
         )
         self.assertFalse(result.is_valid)
+        self.assertIn(
+            "No strong content indicators found for this section",
+            result.warnings,
+        )
+
+    def test_all_section_patterns_are_valid_regexes(self):
+        for patterns in SECTION_PATTERNS.values():
+            for pattern in patterns:
+                with self.subTest(pattern=pattern):
+                    re.compile(pattern)
 
     def test_multiple_sections(self):
         sections = {
