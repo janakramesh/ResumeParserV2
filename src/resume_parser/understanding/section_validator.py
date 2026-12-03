@@ -20,20 +20,40 @@ SECTION_PATTERNS = {
         r"\b(?:opportunity|position|role)\b",
     ],
     "technical_skills": [
-        r"\b(?:python|java|javascript|c\+\+|sql|html|css|react|django|"
-        r"fastapi|tensorflow|pytorch|opencv|docker|git|aws)\b",
-        r"[,;|]",
+        r"\b(?:technical skills|personal skills|digital skills|computer skills|"
+        r"professional skills|programming languages|tools and technologies|"
+        r"technical expertise|technical proficiencies|technology stack|"
+        r"frameworks and libraries|frameworks|libraries|development tools|"
+        r"software tools|platforms and tools|cloud platforms|cloud services|"
+        r"database technologies|databases|operating systems|"
+        r"data analysis tools|design tools|testing tools|software proficiency)\b",
+        r"\b(?:proficient|proficiency|familiarity|expertise)\s+"
+        r"(?:with|in|using)\s+(?:a range of |various )?"
+        r"(?:tools|technologies|frameworks|platforms|systems)\b",
     ],
     "experience": [
         r"\b(?:developer|engineer|manager|intern|analyst|designer|"
-        r"consultant|technician)\b",
-        r"\b(?:responsibilities|developed|managed|implemented|worked)\b",
-        r"\b(?:20\d{2}|19\d{2})\s*[-–to]+\s*(?:20\d{2}|present|current)\b",
+        r"consultant|technician)\s+(?:at|with)\s+[\w&.-]+",
+        r"\b(?:employment history|work history|job responsibilities|"
+        r"promoted to|full[- ]time|part[- ]time|contract role)\b",
+        r"\b(?:responsibilities|developed|managed|implemented|worked|"
+        r"led|delivered|supervised|coordinated|achieved)\b",
+        r"\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|"
+        r"jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|"
+        r"nov(?:ember)?|dec(?:ember)?)\s*[\x27\u2019]?\s*"
+        r"(?:\d{2}|(?:19|20)\d{2})\s*(?:-|to)\s*"
+        r"(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|"
+        r"jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|"
+        r"nov(?:ember)?|dec(?:ember)?)\s*[\x27\u2019]?\s*"
+        r"(?:\d{2}|(?:19|20)\d{2})|present|current|ongoing)\b",
     ],
     "education": [
-        r"\b(?:b\.?tech|m\.?tech|bachelor|master|phd|diploma|degree)\b",
+        r"\b(?:b\.?tech|m\.?tech|bachelor|master|ph\.?d\.?|diploma|"
+        r"degree|b\.?sc|m\.?sc|b\.?a|m\.?a|b\.?com|m\.?com|"
+        r"b\.?e|m\.?e|mba|associate degree|high school diploma)\b",
         r"\b(?:university|college|school|institute)\b",
-        r"\b(?:cgpa|gpa|percentage|graduation)\b",
+        r"\b(?:cgpa|gpa|percentage|graduation|graduated|class of|"
+        r"expected graduation|academic year|major in|minor in|coursework)\b",
     ],
     "projects": [
         r"\b(?:developed|built|designed|created|implemented)\b",

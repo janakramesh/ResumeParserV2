@@ -1,6 +1,7 @@
 
 import re
 from datetime import date
+from typing import TypedDict
 from urllib.parse import urlparse
 
 from .contact_extractor import (
@@ -21,21 +22,49 @@ from .structured_field_patterns import (
     LOCATION_MARKER_PATTERN,
     ROLE_LINE_PATTERN,
     BULLET_PATTERN,
-    US_STATE_CODES,
-    US_STATE_NAMES,
     NUMERIC_DATE_RANGE_PATTERN,
     NUMERIC_DATE_PATTERN,
     LOCATION_SUFFIXES,
     KNOWN_CITIES,
     COMPANY_SUFFIX_PATTERN,
+    COMPANY_LEGAL_SUFFIX_PATTERN,
+    COMPANY_NAME_ENDING_PATTERN,
+    NON_ROLE_ACHIEVEMENT_PATTERN,
     ROLE_VERB_START_PATTERN,
     EXPERIENCE_LABEL_PATTERN,
-    ADDITIONAL_DETAILS_PATTERN,
     EXPERIENCE_NOISE_PATTERNS,
 )
 
 
 
+DAY_DATE_PATTERN = re.compile(
+    r"(?<!\d)(?:0?[1-9]|[12]\d|3[01])/(?:0?[1-9]|1[0-2])/(?:19|20)\d{2}(?!\d)"
+)
+DAY_DATE_RANGE_PATTERN = re.compile(
+    r"(?P<start>(?:0?[1-9]|[12]\d|3[01])/(?:0?[1-9]|1[0-2])/(?:19|20)\d{2})"
+    r"\s*(?:-|to)\s*"
+    r"(?P<end>(?:(?:0?[1-9]|[12]\d|3[01])/(?:0?[1-9]|1[0-2])/(?:19|20)\d{2}|"
+    r"present|current|ongoing))",
+    re.IGNORECASE,
+)
+EXPERIENCE_TAIL_HEADINGS = {
+    "additional qualification",
+    "additional qualifications",
+    "personal skills",
+    "technical skills",
+    "education",
+    "education qualification",
+    "project details",
+    "references",
+}
+
+
+class ExperienceRecord(TypedDict):
+    company_name: str
+    job_title: str
+    employment_dates: str
+    duration: float | None
+    description: str
 
 
 def _clean_url(url: str) -> str:
@@ -47,30 +76,33 @@ def _clean_url(url: str) -> str:
 
 def _link_kind(url: str, label: str = "") -> str | None:
     host = urlparse(_clean_url(url)).netloc.lower().removeprefix("www.")
-    combined = f"{host} {label}".lower()
+    label = label.casefold()
 
-    if "linkedin.com" in combined or "linkedin" in combined:
+    if host == "linkedin.com" or host.endswith(".linkedin.com") or "linkedin" in label:
         return "linkedin"
 
-    if "github.com" in combined or "github" in combined:
+    if host == "github.com" or host.endswith(".github.com") or "github" in label:
         return "github"
 
     return None
 
 
 def _extract_name(header: str) -> str:
-    single_word_fallback = ""
+    explicitly_labeled_fallback = ""
     candidates = []
 
     for line in header.splitlines():
+        explicitly_labeled = bool(NAME_LABEL_PATTERN.match(line.strip()))
         candidate = NAME_LABEL_PATTERN.sub("", line.strip())
-        candidate = candidate.strip("|â€¢â€”â€“- .")
+        candidate = candidate.strip("|•—–- .")
 
         if not candidate or PAGE_MARKER_PATTERN.fullmatch(candidate):
             continue
 
         if (
-            candidate.casefold() in NON_NAME_LABELS
+            candidate.casefold() in NON_NAME_LABELS | {
+                "contact", "email", "phone", "telephone", "address", "language",
+            }
             or EMAIL_PATTERN.search(candidate)
             or INDIAN_PHONE_PATTERN.search(candidate)
             or re.search(r"https?://|@|[,;|/:]|\d", candidate, re.IGNORECASE)
@@ -82,7 +114,7 @@ def _extract_name(header: str) -> str:
         tokens = candidate.split()
 
         normalized_tokens = [
-            token.strip(".,'â€™").replace("-", "").replace("â€", "")
+            token.strip(".,'\u2019\u02bc").replace("-", "").replace("\u2010", "")
             for token in tokens
         ]
 
@@ -97,8 +129,8 @@ def _extract_name(header: str) -> str:
 
         candidates.append((candidate, tokens))
 
-        if not single_word_fallback:
-            single_word_fallback = candidate
+        if explicitly_labeled and len(tokens) == 1:
+            explicitly_labeled_fallback = candidate
 
     current_run = []
     for candidate in candidates:
@@ -120,42 +152,22 @@ def _extract_name(header: str) -> str:
     if len(current_run) >= 2:
         return " ".join(current_run[:5])
 
-    return single_word_fallback
-
-
-def _extract_phone(text: str) -> str:
-    """
-    Extract and normalize an Indian mobile number.
-    Returns an empty string if no valid number is found.
-    """
-
-    match = INDIAN_PHONE_PATTERN.search(text)
-
-    if not match:
-        return ""
-
-    digits = re.sub(r"\D", "", match.group(0))
-
-    if len(digits) == 12 and digits.startswith("91"):
-        digits = digits[2:]
-
-    elif len(digits) == 11 and digits.startswith("0"):
-        digits = digits[1:]
-
-    if len(digits) == 10 and digits[0] in "6789":
-        return "+91 " + digits
-
-    return ""
+    return explicitly_labeled_fallback
 
 
 def _clean_experience_line(line: str) -> str:
     # Normalize dash and bullet variants emitted by PDF text extraction.
+    line = (
+        line.replace("\u00e2\u20ac\u201c", "-")
+        .replace("\u00e2\u20ac\u201d", "-")
+        .replace("\u00e2\u20ac\u2122", "\u2019")
+        .replace("\u00e2\u20ac\u00a2", "\u2022")
+    )
     line = re.sub(r"[\u2012-\u2015\u2212]", "-", line)
     line = re.sub(r"^\s*(?:[-*+]\s*|[\u2022\u25aa\u25fc\u25cf\u25cb\u25c6\u25ba\u2023\u2043]\s*)", "- ", line)
     # U+FFFD commonly replaces an unrecognized PDF bullet. Its placement at
     # the start of a line is strong enough evidence to normalize as a bullet.
     line = re.sub(r"^\s*\ufffd\s*", "- ", line)
-    line = re.sub(r"^\s*\u00e2.{0,8}?\s*", "- ", line)
     line = re.sub(r"^\s*\?{2,}\s*", "- ", line)
     line = line.replace("\t", " | ")
     return re.sub(r"\s+", " ", line.strip()).strip()
@@ -165,7 +177,14 @@ def _experience_key(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", value.casefold()).strip()
 
 
+def _strip_leading_bullet(line: str) -> str:
+    return BULLET_PATTERN.sub("", _clean_experience_line(line)).strip()
+
+
 def _strip_experience_dates(text: str) -> str:
+    text = _clean_experience_line(text)
+    text = DAY_DATE_RANGE_PATTERN.sub("", text)
+    text = DAY_DATE_PATTERN.sub("", text)
     text = DATE_RANGE_PATTERN.sub("", text)
     text = NUMERIC_DATE_RANGE_PATTERN.sub("", text)
     text = DATE_PATTERN.sub("", text)
@@ -185,7 +204,10 @@ def _strip_location_suffix(text: str, location: str) -> str:
 
 
 def _extract_employment_dates(text: str) -> str:
-    text = text.replace("â€“", "–").replace("â€”", "—")
+    text = _clean_experience_line(text)
+    day_date_range = DAY_DATE_RANGE_PATTERN.search(text)
+    if day_date_range:
+        return " ".join(day_date_range.group(0).split())
     numeric_range = NUMERIC_DATE_RANGE_PATTERN.search(text)
     if numeric_range:
         return " ".join(numeric_range.group(0).split())
@@ -211,9 +233,16 @@ def _extract_employment_dates(text: str) -> str:
 
 def _parse_duration_endpoint(value: str) -> tuple[int, int] | None:
     value = value.strip()
-    if value.casefold() in {"present", "current"}:
+    if value.casefold() in {"present", "current", "ongoing"}:
         today = date.today()
         return today.year, today.month
+
+    day_date = re.fullmatch(r"\d{1,2}/(\d{1,2})/((?:19|20)\d{2})", value)
+    if day_date:
+        month = int(day_date.group(1))
+        if 1 <= month <= 12:
+            return int(day_date.group(2)), month
+        return None
 
     numeric_month = re.fullmatch(r"(\d{1,2})/((?:19|20)\d{2})", value)
     if numeric_month:
@@ -222,7 +251,11 @@ def _parse_duration_endpoint(value: str) -> tuple[int, int] | None:
             return int(numeric_month.group(2)), month
         return None
 
-    named_month = re.fullmatch(r"([a-z]+)\s*((?:19|20)\d{2})", value, re.IGNORECASE)
+    named_month = re.fullmatch(
+        r"([a-z]+)\s*['\u2019]?\s*((?:19|20)\d{2}|\d{2})",
+        value,
+        re.IGNORECASE,
+    )
     if named_month:
         month_number = {
             "jan": 1,
@@ -239,7 +272,11 @@ def _parse_duration_endpoint(value: str) -> tuple[int, int] | None:
             "dec": 12,
         }.get(named_month.group(1).casefold()[:3])
         if month_number:
-            return int(named_month.group(2)), month_number
+            year_text = named_month.group(2)
+            year = int(year_text)
+            if len(year_text) == 2:
+                year += 2000 if year <= 69 else 1900
+            return year, month_number
         return None
 
     year = re.fullmatch(r"(?:19|20)\d{2}", value)
@@ -249,8 +286,19 @@ def _parse_duration_endpoint(value: str) -> tuple[int, int] | None:
 
 
 def _calculate_duration_years(employment_dates: str) -> float | None:
+    employment_dates = _clean_experience_line(employment_dates)
+    stated_duration = re.search(
+        r"\b(?:(\d+)\s*years?\s*)?(?:(\d+)\s*months?)\b",
+        employment_dates,
+        re.IGNORECASE,
+    )
+    if stated_duration and any(stated_duration.groups()):
+        years = int(stated_duration.group(1) or 0)
+        months = int(stated_duration.group(2) or 0)
+        return round(years + months / 12, 1)
+
     endpoints = re.split(
-        r"\s*(?:-|â€“|â€”|\bto\b)\s*",
+        r"\s*(?:-|\bto\b)\s*",
         employment_dates,
         maxsplit=1,
         flags=re.IGNORECASE,
@@ -270,9 +318,11 @@ def _calculate_duration_years(employment_dates: str) -> float | None:
 
 
 def _is_role_header(line: str) -> bool:
-    cleaned = _clean_experience_line(line)
+    cleaned = _strip_leading_bullet(line)
     if not cleaned or BULLET_PATTERN.match(cleaned):
         return False
+    if re.search(r"\binternship\b", cleaned, re.IGNORECASE):
+        return True
     if _is_noise_experience_line(cleaned) or EXPERIENCE_LABEL_PATTERN.match(cleaned):
         return False
     if ROLE_VERB_START_PATTERN.match(cleaned) or re.match(
@@ -299,6 +349,14 @@ def _extract_role_title(line: str, location: str) -> str:
     )
     if not cleaned or ROLE_VERB_START_PATTERN.match(cleaned):
         return ""
+    internship = re.search(
+        r"\b(?:(?P<specialty>[A-Za-z][\w&/-]*)\s+)?internship\b",
+        cleaned,
+        re.IGNORECASE,
+    )
+    if internship:
+        specialty = internship.group("specialty")
+        return f"{specialty.title()} Intern" if specialty else "Intern"
     cleaned = DATE_RANGE_PATTERN.sub("", cleaned)
     cleaned = NUMERIC_DATE_RANGE_PATTERN.sub("", cleaned).strip(" ,|- ")
     if _is_role_header(cleaned):
@@ -330,14 +388,35 @@ def _is_location_line(line: str) -> bool:
 
 
 def _is_company_header(line: str) -> bool:
-    cleaned = _clean_experience_line(line)
+    has_bullet = line.startswith("- ") or bool(BULLET_PATTERN.match(line))
+    cleaned = _strip_leading_bullet(line)
     if not cleaned or _is_location_line(cleaned) or DATE_PATTERN.search(cleaned):
         return False
-    if cleaned.startswith("- ") or ROLE_VERB_START_PATTERN.match(cleaned):
+    company_suffix_at_end = bool(
+        COMPANY_LEGAL_SUFFIX_PATTERN.search(cleaned)
+        and COMPANY_LEGAL_SUFFIX_PATTERN.search(cleaned).end() == len(cleaned.rstrip(" .,!;"))
+        or COMPANY_NAME_ENDING_PATTERN.search(cleaned)
+    )
+    if has_bullet and (not company_suffix_at_end or len(cleaned.split()) > 8):
         return False
-    if _is_noise_experience_line(cleaned) or BULLET_PATTERN.match(cleaned):
+    if ROLE_VERB_START_PATTERN.match(cleaned):
         return False
-    if COMPANY_SUFFIX_PATTERN.search(cleaned):
+    if _is_noise_experience_line(cleaned):
+        return False
+    if (
+        COMPANY_LEGAL_SUFFIX_PATTERN.search(cleaned)
+        or COMPANY_NAME_ENDING_PATTERN.search(cleaned)
+    ):
+        if cleaned.endswith((".", "!", "?", ";")):
+            return bool(
+                re.search(
+                    r"\b(?:inc|incorporated|corp|corporation|ltd|limited|co|"
+                    r"group|company|enterprises|consultants|consulting|technologies|"
+                    r"systems|software|solutions|services|informatics|industries|holdings|labs)\.$",
+                    cleaned,
+                    re.IGNORECASE,
+                )
+            )
         return True
     if _is_role_header(cleaned):
         return False
@@ -372,6 +451,8 @@ def _has_structured_entry_evidence(lines: list[str]) -> bool:
     text = "\n".join(lines)
     if DATE_PATTERN.search(text):
         return True
+    if DAY_DATE_RANGE_PATTERN.search(text):
+        return True
     if any(BULLET_PATTERN.match(line) for line in lines):
         return True
     if any(
@@ -387,7 +468,15 @@ def _split_experience_blocks(experience_text: str) -> list[str]:
     if not text:
         return []
 
-    lines = [_clean_experience_line(line) for line in text.splitlines() if line.strip()]
+    lines = []
+    for raw_line in text.splitlines():
+        if not raw_line.strip():
+            continue
+        cleaned_line = _clean_experience_line(raw_line)
+        heading = _strip_leading_bullet(cleaned_line).strip(": ").casefold()
+        if heading in EXPERIENCE_TAIL_HEADINGS:
+            break
+        lines.append(cleaned_line)
     blocks = []
     current = []
     for line in lines:
@@ -396,6 +485,7 @@ def _split_experience_blocks(experience_text: str) -> list[str]:
         current_date = any(
             DATE_RANGE_PATTERN.search(_clean_experience_line(item))
             or NUMERIC_DATE_RANGE_PATTERN.search(_clean_experience_line(item))
+            or DAY_DATE_RANGE_PATTERN.search(_clean_experience_line(item))
             for item in current
         )
         current_company = any(
@@ -403,17 +493,15 @@ def _split_experience_blocks(experience_text: str) -> list[str]:
             for item in current
         )
         current_details = any(
-            _clean_experience_line(item).startswith("- ")
+            _clean_experience_line(item).startswith("-")
             or ROLE_VERB_START_PATTERN.match(_clean_experience_line(item))
             for item in current
         )
         is_company = _is_experience_company_header(cleaned)
         is_role = _is_role_header(cleaned)
         starts_new = bool(current) and _has_structured_entry_evidence(current) and (
-            (is_company and current_role and current_details)
+            (is_company and current_role and current_details and (current_company or current_date))
             or (is_role and current_role and current_details)
-            or (is_role and current_company and current_details)
-            or (is_role and current_date and current_details)
         )
         if starts_new:
             blocks.append("\n".join(current).strip())
@@ -446,13 +534,12 @@ def _extract_location(header_text: str, pipe_tokens: list[str]) -> str:
             continue
         left, region = [part.strip() for part in cleaned.rsplit(",", 1)]
         region_key = region.casefold().rstrip(".")
-        known_region = (
-            region.upper() in US_STATE_CODES
-            or region_key in US_STATE_NAMES
-            or region_key in LOCATION_SUFFIXES
-        )
+        known_region = region_key in LOCATION_SUFFIXES
         if not known_region:
             continue
+
+        if region_key == "india" and "," in left:
+            return f"{left}, {region}"
 
         left = _strip_experience_dates(left).strip(" ,&")
         if not left:
@@ -493,7 +580,7 @@ def _extract_location(header_text: str, pipe_tokens: list[str]) -> str:
     return ""
 
 
-def _extract_experience_details(block: str) -> dict:
+def _extract_experience_details(block: str) -> ExperienceRecord:
     lines = [
         _clean_experience_line(line)
         for line in block.splitlines()
@@ -503,28 +590,66 @@ def _extract_experience_details(block: str) -> dict:
     header_candidates = []
     detail_start = len(lines)
     for index, line in enumerate(lines):
+        candidate_line = _strip_leading_bullet(line)
+        if not candidate_line:
+            continue
+        has_date = bool(
+            DAY_DATE_RANGE_PATTERN.search(candidate_line)
+            or NUMERIC_DATE_RANGE_PATTERN.search(candidate_line)
+            or DATE_RANGE_PATTERN.search(candidate_line)
+            or DATE_PATTERN.search(candidate_line)
+        )
+        has_bullet = line.startswith("- ") or bool(BULLET_PATTERN.match(line))
+        has_company = bool(
+            (not has_bullet and COMPANY_LEGAL_SUFFIX_PATTERN.search(candidate_line))
+            or COMPANY_NAME_ENDING_PATTERN.search(candidate_line)
+            or re.search(r"\binternship\s+from\s+[\w&.-]+", candidate_line, re.IGNORECASE)
+        )
+        has_role = _is_role_header(candidate_line) and (
+            not has_bullet or "internship" in candidate_line.casefold()
+        )
+        if has_date or has_company or has_role:
+            header_candidates.append(candidate_line)
+            if (
+                len(candidate_line) > 110
+                or candidate_line.endswith((".", "!", "?"))
+                or ("internship" in candidate_line.casefold() and len(candidate_line) > 40)
+            ):
+                detail_start = min(detail_start, index)
+            continue
         if (
-            line.startswith("- ")
-            or BULLET_PATTERN.match(line)
-            or line.startswith("- ")
+            has_bullet
             or ROLE_VERB_START_PATTERN.match(line)
             or EXPERIENCE_LABEL_PATTERN.match(line)
         ):
             detail_start = index
             break
-        if index >= 7:
-            detail_start = index
-            break
         if re.match(r"^(?:development|strategy|resourcing|budget|client communications|presales)\b", line, re.IGNORECASE):
             detail_start = index
             break
-        header_candidates.append(line)
+        if len(line) > 110 or line.endswith((".", "!", "?")):
+            detail_start = index
+            break
+        header_candidates.append(candidate_line)
+
+    for index, line in enumerate(lines):
+        if index < detail_start:
+            continue
+        if line.startswith("- ") or BULLET_PATTERN.match(line):
+            continue
+        candidate_line = _strip_leading_bullet(line)
+        if (
+            candidate_line
+            and _is_role_header(candidate_line)
+            and not ROLE_VERB_START_PATTERN.match(candidate_line)
+        ):
+            header_candidates.append(candidate_line)
 
     employment_dates = _extract_employment_dates("\n".join(header_candidates))
     # Remove only an actual date range or date-only header from descriptions;
     # a year mentioned in prose (for example, ?the 2024 migration?) is content.
     employment_date_lines = {
-        line for line in header_candidates
+        line for line in lines
         if _extract_employment_dates(line)
         and _experience_key(_strip_experience_dates(line)) == ""
     }
@@ -583,6 +708,31 @@ def _extract_experience_details(block: str) -> dict:
                 company_name = company_name or possible_company
             continue
 
+        company_suffixes = list(COMPANY_LEGAL_SUFFIX_PATTERN.finditer(without_dates))
+        company_ending = COMPANY_NAME_ENDING_PATTERN.search(without_dates)
+        suffix_end = (
+            company_suffixes[-1].end()
+            if company_suffixes
+            else company_ending.end() if company_ending else 0
+        )
+        if suffix_end and not company_name:
+            company_fragment = without_dates[:suffix_end]
+            company_fragment = re.split(
+                r"\b(?:at|in|with|from)\s+",
+                company_fragment,
+                flags=re.IGNORECASE,
+            )[-1].strip(" ,.-")
+            if company_fragment and not _is_role_header(company_fragment):
+                company_name = company_fragment
+
+        internship_employer = re.search(
+            r"\binternship\s+from\s+(?P<company>[^().,]+(?:\s+[^().,]+)?)",
+            without_dates,
+            re.IGNORECASE,
+        )
+        if internship_employer and not company_name:
+            company_name = internship_employer.group("company").strip()
+
         if _is_role_header(without_dates) and not role_title:
             role_title = _extract_role_title(without_dates, location) or without_dates
         elif _is_company_header(without_dates) and not company_name:
@@ -631,42 +781,24 @@ def _extract_experience_details(block: str) -> dict:
     company_name = re.sub(r"\s*[&-]+\s*$", "", company_name).strip()
 
     description_lines = []
-    detail_lines = []
     current_description = ""
-    in_additional_details = False
     for line in lines[detail_start:]:
-        if not line or _is_noise_experience_line(line):
+        if (
+            not line
+            or line in employment_date_lines
+            or _is_noise_experience_line(line)
+        ):
             continue
         cleaned = BULLET_PATTERN.sub("", line).strip()
-        additional_details_match = ADDITIONAL_DETAILS_PATTERN.match(cleaned)
-        if additional_details_match:
-            if current_description:
-                description_lines.append(current_description)
-                current_description = ""
-            value = additional_details_match.group("value").strip()
-            if value:
-                detail_lines.append(cleaned)
-            in_additional_details = not value
-            continue
-        if in_additional_details:
-            if EXPERIENCE_LABEL_PATTERN.match(cleaned):
-                in_additional_details = False
-            else:
-                detail_lines.append(cleaned)
-                continue
+        cleaned = re.sub(
+            r"^additional details\s*:?\s*",
+            "",
+            cleaned,
+            flags=re.IGNORECASE,
+        ).strip()
         if EXPERIENCE_LABEL_PATTERN.match(cleaned):
             continue
-        if re.match(
-            r"^(?:team size|reports to|employment type|department|industry|"
-            r"work arrangement|contract type)\s*:",
-            cleaned,
-            re.IGNORECASE,
-        ):
-            if current_description:
-                description_lines.append(current_description)
-                current_description = ""
-            detail_lines.append(cleaned)
-        elif line.startswith("- ") or BULLET_PATTERN.match(line):
+        if line.startswith("- ") or BULLET_PATTERN.match(line):
             if current_description:
                 description_lines.append(current_description)
             current_description = cleaned
@@ -689,16 +821,10 @@ def _extract_experience_details(block: str) -> dict:
             unique_description.append(line)
             seen_description.add(key)
 
-    unique_details = []
-    seen_details = set()
-    for line in detail_lines:
-        key = _experience_key(line)
-        if key and key not in seen_details:
-            unique_details.append(line)
-            seen_details.add(key)
-
     description = "\n".join(unique_description).strip()
-    additional_details = "\n".join(unique_details).strip()
+    duration = _calculate_duration_years(employment_dates or block)
+    if not employment_dates and duration is not None:
+        employment_dates = f"{duration:g} years"
 
     company_location = company_name
     if location:
@@ -711,21 +837,27 @@ def _extract_experience_details(block: str) -> dict:
         "company_name": company_location,
         "job_title": role_title,
         "employment_dates": employment_dates,
-        "duration": _calculate_duration_years(employment_dates),
+        "duration": duration,
         "description": description,
-        "additional_details": additional_details,
     }
 
 
-def extract_work_experience(experience_text: str) -> list[dict]:
+def extract_work_experience(experience_text: str) -> list[ExperienceRecord]:
     if not isinstance(experience_text, str) or not experience_text.strip():
         return []
 
-    records = []
-    seen = {}
+    records: list[ExperienceRecord] = []
+    seen: dict[tuple, ExperienceRecord] = {}
     for block in _split_experience_blocks(experience_text):
         record = _extract_experience_details(block)
         if not any(record.values()):
+            continue
+        if (
+            not record["job_title"]
+            and NON_ROLE_ACHIEVEMENT_PATTERN.search(block)
+        ):
+            continue
+        if not record["job_title"] and not record["company_name"]:
             continue
         core_fields = (
             record["job_title"],
@@ -750,7 +882,6 @@ def extract_work_experience(experience_text: str) -> list[dict]:
                 title,
                 dates,
                 _experience_key(record["description"]),
-                _experience_key(record["additional_details"]),
             )
 
         if key not in seen:
@@ -759,19 +890,29 @@ def extract_work_experience(experience_text: str) -> list[dict]:
             continue
 
         existing = seen[key]
-        for field in ("description", "additional_details"):
-            combined = [
-                line for line in (existing[field] + "\n" + record[field]).splitlines()
-                if line.strip()
-            ]
-            unique_lines = []
-            line_keys = set()
-            for line in combined:
-                line_key = _experience_key(line)
-                if line_key and line_key not in line_keys:
-                    unique_lines.append(line.strip())
-                    line_keys.add(line_key)
-            existing[field] = "\n".join(unique_lines)
+        combined = [
+            line for line in (existing["description"] + "\n" + record["description"]).splitlines()
+            if line.strip()
+        ]
+        unique_lines = []
+        line_keys = set()
+        for line in combined:
+            line_key = _experience_key(line)
+            if line_key and line_key not in line_keys:
+                unique_lines.append(line.strip())
+                line_keys.add(line_key)
+        existing["description"] = "\n".join(unique_lines)
+
+    if not records:
+        # Keep the experience section available even when its layout or wording
+        # does not provide enough evidence to identify a role, company, or date.
+        records.append({
+            "company_name": "",
+            "job_title": "",
+            "employment_dates": "",
+            "duration": None,
+            "description": experience_text.strip(),
+        })
 
     return records
 
@@ -834,7 +975,11 @@ def extract_structured_fields(
                 item.get("text", "")
             ))
 
-    for match in URL_PATTERN.findall(all_text):
+    text_urls = re.findall(
+        r"(?i)(?:https?://|www\.)[^\s<>]+|(?:linkedin\.com|github\.com)/[^\s<>]+",
+        all_text,
+    )
+    for match in [*URL_PATTERN.findall(all_text), *text_urls]:
         candidates.append((match, ""))
 
     for url, label in candidates:

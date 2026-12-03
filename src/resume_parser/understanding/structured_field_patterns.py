@@ -1,4 +1,4 @@
-"""Patterns and lookup sets used by structured resume field extraction."""
+﻿"""Patterns and lookup sets used by structured resume field extraction."""
 
 import re
 
@@ -50,7 +50,7 @@ DATE_PATTERN = re.compile(
     r"(?:"
     r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|"
     r"jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|"
-    r"dec(?:ember)?)[a-z]*\s*\d{4}"
+    r"dec(?:ember)?)[a-z]*\s*[\x27\u2019]?\s*\d{2,4}"
     r"|(?:19|20)\d{2}"
     r"|present|current"
     r")"
@@ -61,12 +61,12 @@ DATE_PATTERN = re.compile(
 DATE_RANGE_PATTERN = re.compile(
     r"(?P<start>(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|"
     r"jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|"
-    r"nov(?:ember)?|dec(?:ember)?)[a-z]*\s*\d{4}|(?:19|20)\d{2}))"
+    r"nov(?:ember)?|dec(?:ember)?)[a-z]*\s*[\x27\u2019]?\s*\d{2,4}|(?:19|20)\d{2}))"
     r"\s*(?:-|â€“|â€”|to)\s*"
     r"(?P<end>(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|"
     r"jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|"
-    r"nov(?:ember)?|dec(?:ember)?)[a-z]*\s*\d{4}|(?:19|20)\d{2}|"
-    r"present|current))",
+    r"nov(?:ember)?|dec(?:ember)?)[a-z]*\s*[\x27\u2019]?\s*\d{2,4}|(?:19|20)\d{2}|"
+    r"present|current|ongoing))",
     re.IGNORECASE,
 )
 
@@ -76,7 +76,8 @@ LOCATION_MARKER_PATTERN = re.compile(
 )
 
 ROLE_LINE_PATTERN = re.compile(
-    r"\b(?:analyst|architect|assistant|consultant|coordinator|developer|"
+    r"\b(?:avp|c[- ]level\s+(?:leader|executive)|executive\s+leader|"
+    r"sme|subject\s+matter\s+expert|analyst|architect|assistant|consultant|coordinator|developer|"
     r"director|engineer|executive|intern|lead|manager|officer|operator|"
     r"specialist|supervisor|technician|representative|scientist|"
     r"administrator|designer|researcher|associate|volunteer|organizer|"
@@ -111,27 +112,6 @@ BULLET_PATTERN = re.compile(
     r"^\s*(?:[-*+â€¢â€£â–ªâ—¦âˆ™Â·â—‹Â°ï¿½â—¼]\s*|\.\s+|\d+[.)]\s*)"
 )
 
-US_STATE_CODES = {
-    "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID",
-    "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS",
-    "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK",
-    "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV",
-    "WI", "WY", "DC",
-}
-
-US_STATE_NAMES = {
-    "alabama", "alaska", "arizona", "arkansas", "california", "colorado",
-    "connecticut", "delaware", "florida", "georgia", "hawaii", "idaho",
-    "illinois", "indiana", "iowa", "kansas", "kentucky", "louisiana",
-    "maine", "maryland", "massachusetts", "michigan", "minnesota",
-    "mississippi", "missouri", "montana", "nebraska", "nevada",
-    "new hampshire", "new jersey", "new mexico", "new york",
-    "north carolina", "north dakota", "ohio", "oklahoma", "oregon",
-    "pennsylvania", "rhode island", "south carolina", "south dakota",
-    "tennessee", "texas", "utah", "vermont", "virginia", "washington",
-    "west virginia", "wisconsin", "wyoming", "district of columbia",
-}
-
 NUMERIC_DATE_RANGE_PATTERN = re.compile(
     r"(?<!\d)\d{1,2}/(?:19|20)\d{2}\s*(?:-|â€“|â€”|to)\s*"
     r"(?:\d{1,2}/(?:19|20)\d{2}|present|current)(?!\d)",
@@ -156,10 +136,33 @@ KNOWN_CITIES = {
 }
 
 COMPANY_SUFFIX_PATTERN = re.compile(
-    r"\b(?:inc|incorporated|llc|ltd|limited|corp|corporation|company|"
-    r"co|solutions|technologies|technology|systems|software|services|"
-    r"labs|laboratories|group|holdings|consulting|university|college|"
-    r"bank|health|healthcare|ventures|partners|industries|network)\b",
+    r"\b(?:private\s+limited|privet\s+limited|pvt\.?\s*limited|"
+    r"pvt\.?\s*ltd\.?|private|privet|pvt\.?|Pvt Ltd|Pvt Ltd\.?|"
+    r"public\s+limited|public\s+company|limited\s+liability\s+company|"
+    r"incorporated|inc\.?|limited|ltd\.?|corporation|corp\.?|"
+    r"llc|llp|plc|gmbh|ag|bv|nv|pty\.?\s*ltd\.?|pty\.?|"
+    r"s\.?\s*a\.?|s\.?\s*r\.?\s*l\.?|s\.?\s*p\.?\s*a\.?|"
+    r"company|co\.?|solutions|technologies|systems|softwares|services|Enterprises|"
+    r"labs|laboratories|group|holdings|consulting|Consultants|"
+    r"bank|health|healthcare|ventures|partners|industries|Informatics|)\b",
+    re.IGNORECASE,
+)
+
+COMPANY_LEGAL_SUFFIX_PATTERN = re.compile(
+    r"\b(?:private\s+limited|privet\s+limited|pvt\.?\s*(?:limited|ltd\.?)|"
+    r"limited|ltd\.?|incorporated|inc\.?|corporation|corp\.?|llc|llp|plc|"
+    r"gmbh|pty\.?\s*ltd\.?)\b",
+    re.IGNORECASE,
+)
+COMPANY_NAME_ENDING_PATTERN = re.compile(
+    r"\b(?:group|company|enterprises|consultants|consulting|technologies|"
+    r"systems|software|solutions|services|informatics|industries|holdings|labs)"
+    r"\b[.,]?\s*$",
+    re.IGNORECASE,
+)
+NON_ROLE_ACHIEVEMENT_PATTERN = re.compile(
+    r"\b(?:award|awarded|achievement|achievements|certified|certification|"
+    r"operational excellence|extra miler|people say)\b",
     re.IGNORECASE,
 )
 
@@ -178,12 +181,8 @@ ROLE_VERB_START_PATTERN = re.compile(
 
 EXPERIENCE_LABEL_PATTERN = re.compile(
     r"^(?:responsibilities|key responsibilities|duties|key achievements|"
-    r"achievements|highlights|selected accomplishments|additional details)"
+    r"achievements|highlights|selected accomplishments)"
     r"\s*:?\s*$",
-    re.IGNORECASE,
-)
-ADDITIONAL_DETAILS_PATTERN = re.compile(
-    r"^additional details\s*:?\s*(?P<value>.*)$",
     re.IGNORECASE,
 )
 

@@ -12,6 +12,30 @@ from resume_parser.understanding.structured_fields import extract_structured_fie
 
 class TestStructuredFields(unittest.TestCase):
 
+    def test_employment_dates_support_curly_apostrophe_month_year(self):
+        for date_range in (
+            "Dec’2021 - Jan’2022",
+            "Jan’2022 - Jan’2022",
+            "Nov’21 - Current",
+        ):
+            with self.subTest(date_range=date_range):
+                result = extract_structured_fields({
+                    "experience": f"Software Engineer\nAcme Technologies\n{date_range}"
+                })
+                record = result["work_experience"][0]
+                self.assertEqual(record["employment_dates"], date_range)
+                self.assertIsNotNone(record["duration"])
+
+    def test_duration_supports_apostrophe_month_year(self):
+        fields = extract_structured_fields({
+            "experience": (
+                "Software Engineer\nAcme Technologies\n"
+                "Dec’2021 - Jan’2022"
+            )
+        })
+
+        self.assertEqual(fields["work_experience"][0]["duration"], 0.1)
+
     def test_name_skips_cover_title_and_role(self):
         sections = {
             "header": (
@@ -153,7 +177,8 @@ Junior HR Associate at Centurion Software Solutions"""
         self.assertNotIn("location", record)
         self.assertEqual(record["employment_dates"], "Jan 2022 - Present")
         self.assertIn("REST APIs", record["description"])
-        self.assertIn("Team size", record["additional_details"])
+        self.assertIn("Team size", record["description"])
+        self.assertNotIn("additional_details", record)
 
     def test_experience_duration_is_calculated_from_employment_dates(self):
         fields = extract_structured_fields({
@@ -181,7 +206,7 @@ Junior HR Associate at Centurion Software Solutions"""
             round(months / 12, 1),
         )
 
-    def test_unicode_bullet_and_additional_details_section_are_extracted(self):
+    def test_unicode_bullet_and_additional_details_text_stays_in_description(self):
         fields = extract_structured_fields({
             "experience": (
                 "Software Engineer at Northwind Labs\n"
@@ -194,9 +219,10 @@ Junior HR Associate at Centurion Software Solutions"""
 
         record = fields["work_experience"][0]
         self.assertIn("Built internal services", record["description"])
-        self.assertIn("Team size: 8 engineers", record["additional_details"])
+        self.assertIn("Team size: 8 engineers", record["description"])
+        self.assertNotIn("additional_details", record)
 
-    def test_inline_additional_details_label_is_extracted(self):
+    def test_inline_additional_details_label_text_stays_in_description(self):
         fields = extract_structured_fields({
             "experience": (
                 "Engineer at Example Labs\n"
@@ -206,10 +232,9 @@ Junior HR Associate at Centurion Software Solutions"""
             )
         })
 
-        self.assertIn(
-            "Additional Details: Led a team of 5.",
-            fields["work_experience"][0]["additional_details"],
-        )
+        record = fields["work_experience"][0]
+        self.assertIn("Led a team of 5.", record["description"])
+        self.assertNotIn("additional_details", record)
 
     def test_multiple_experiences_are_returned_as_separate_objects(self):
         fields = extract_structured_fields({

@@ -45,6 +45,11 @@ SECTION_ALIASES = {
         "core competencies include",
         "competencies",
         "areas of expertise",
+        "personal skills",
+        "digital skills",
+        "computer skills",
+        "professional skills",
+        
     ],
 
     "experience": [
