@@ -1004,6 +1004,14 @@ def extract_structured_fields(
         sections.get("experience", "") or ""
     ).strip()
     work_experience = extract_work_experience(experience_text)
+    total_experience = round(
+        sum(
+            record["duration"]
+            for record in work_experience
+            if record["duration"] is not None
+        ),
+        1,
+    )
 
     return {
         "name": name,
@@ -1015,5 +1023,6 @@ def extract_structured_fields(
         "education": education,
         "technical_skills": technical_skills,
         "experience": experience_text,
+        "total_experience": total_experience,
         "work_experience": work_experience,
     }

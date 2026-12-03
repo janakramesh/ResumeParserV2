@@ -190,6 +190,29 @@ Junior HR Associate at Centurion Software Solutions"""
         })
 
         self.assertEqual(fields["work_experience"][0]["duration"], 2.5)
+        self.assertEqual(fields["total_experience"], 2.5)
+
+    def test_total_experience_sums_calculated_work_durations(self):
+        fields = extract_structured_fields({
+            "experience": (
+                "Senior Developer at Acme Inc\n"
+                "2022 - Present\n"
+                "- Led platform migration.\n\n"
+                "Junior Developer at Example Corp\n"
+                "2020 - 2022\n"
+                "- Added automated tests."
+            )
+        })
+
+        self.assertEqual(
+            fields["total_experience"],
+            round(sum(entry["duration"] for entry in fields["work_experience"]), 1),
+        )
+
+    def test_total_experience_is_zero_when_no_work_duration_is_calculated(self):
+        fields = extract_structured_fields({"experience": "Software Engineer"})
+
+        self.assertEqual(fields["total_experience"], 0)
 
     def test_present_employment_duration_uses_current_month(self):
         fields = extract_structured_fields({

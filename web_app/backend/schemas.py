@@ -15,6 +15,7 @@ class CandidateSaveRequest(BaseModel):
     technical_skills: str = Field(default="", max_length=10000)
     experience: str | list[dict[str, Any]] = Field(default="", max_length=10000)
     work_experience: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
+    total_experience: float | None = None
     extraction_metadata: dict[str, Any] = Field(default_factory=dict)
 
 

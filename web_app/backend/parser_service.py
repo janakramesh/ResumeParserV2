@@ -119,6 +119,7 @@ def save_candidate(candidate: dict) -> dict:
                 "technical_skills": candidate.get("technical_skills", ""),
                 "experience": candidate.get("experience", ""),
                 "work_experience": candidate.get("work_experience", []),
+                "total_experience": candidate.get("total_experience"),
                 "extraction_metadata": candidate.get("extraction_metadata", {}),
             }
             with candidate_path.open("x", encoding="utf-8") as file:
