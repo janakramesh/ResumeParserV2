@@ -43,7 +43,7 @@ class TestResumeAnalyzer(unittest.TestCase):
         self.assertIn("technical_skills", result.validation)
         self.assertIn("education", result.validation)
 
-    def test_average_confidence(self):
+    def test_analysis_returns_validation_without_confidence_score(self):
         text = """
         TECHNICAL SKILLS
         Python, Java, SQL
@@ -51,14 +51,16 @@ class TestResumeAnalyzer(unittest.TestCase):
 
         result = analyze_resume(text)
 
-        self.assertGreater(result.average_confidence, 0)
-        self.assertLessEqual(result.average_confidence, 100)
+        validation = result.validation["technical_skills"]
+        self.assertFalse(hasattr(validation, "confidence"))
+        self.assertFalse(hasattr(result, "average_confidence"))
 
     def test_empty_resume(self):
         result = analyze_resume("")
 
         self.assertEqual(result.total_sections, 0)
-        self.assertEqual(result.average_confidence, 0)
+        self.assertEqual(result.total_sections, 0)
+        self.assertFalse(hasattr(result, "average_confidence"))
 
     def test_invalid_input(self):
         with self.assertRaises(TypeError):

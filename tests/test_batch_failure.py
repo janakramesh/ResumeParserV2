@@ -58,7 +58,7 @@ with TemporaryDirectory() as temp_dir:
     assert successful == 1
     assert failed == 1
 
-    assert (output_folder / "cleaned" / "valid__PDF.txt").exists()
+    assert len(list((output_folder / "cleaned").glob("valid__PDF__*.txt"))) == 1
 
     print("\nBATCH FAILURE ISOLATION TEST PASSED!")
     # Close logger handlers before temporary folder cleanup

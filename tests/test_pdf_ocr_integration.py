@@ -53,6 +53,7 @@ class PDFOCRIntegrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             resume_path = root / "scan.pdf"
+            resume_path.write_bytes(b"mocked PDF input")
             extracted_text = (
                 "HENRY JACKSON\n\n"
                 "SUMMARY\n"
@@ -100,6 +101,8 @@ class PDFOCRIntegrationTests(unittest.TestCase):
                 "Cloud Computing, Software Development",
             )
             self.assertIn("Chief Technology Officer", structured_data["experience"])
+            self.assertNotIn("validation", structured_data)
+            self.assertNotIn("average_confidence", structured_data)
 
 
 def _png_bytes():

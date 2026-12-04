@@ -10,6 +10,10 @@ from .heading_detector import detect_heading
 # PHONE NUMBER EXTRACTION
 # --------------------------------------------------
 
+YEAR_RANGE_PATTERN = re.compile(
+    r"(?<!\d)(?:19|20)\d{2}\s*[-–—‐]\s*(?:19|20)\d{2}(?!\d)"
+)
+
 def extract_phone_numbers(text: str) -> list[str]:
     """
     Extract valid phone numbers.
@@ -43,6 +47,11 @@ def extract_phone_numbers(text: str) -> list[str]:
             )
 
             for match in matcher:
+                # Prevent year ranges such as "2021-2023 7.6" from being
+                # joined into a syntactically valid phone number.
+                if YEAR_RANGE_PATTERN.search(match.raw_string):
+                    continue
+
                 number = match.number
 
                 if not phonenumbers.is_valid_number(number):

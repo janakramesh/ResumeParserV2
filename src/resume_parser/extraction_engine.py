@@ -1,4 +1,5 @@
 
+import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -7,6 +8,7 @@ from src.resume_parser.extractors.docx_extractor import extract_docx_text
 from src.resume_parser.extractors.pdf_extractor import extract_pdf_text
 from src.resume_parser.extractors.ocr_extractor import OCRConfig, extract_image_text
 from src.resume_parser.ingestion.file_scanner import scan_resume_folder
+from src.resume_parser.database import save_parsed_resume
 from src.resume_parser.understanding.resume_analyzer import analyze_resume
 from src.resume_parser.understanding.structured_fields import extract_structured_fields
 from src.resume_parser.utils.logger import setup_logger
@@ -24,7 +26,6 @@ class ProcessingResult:
     error: str = ""
     structured_output_path: str = ""
     total_sections: int = 0
-    average_confidence: float = 0.0
     analysis_error: str = ""
     ocr_pages: list[int] | None = None
     page_methods: list[str] | None = None
@@ -97,9 +98,14 @@ class ResumeExtractionEngine:
             raw_text = result.extracted_text
             cleaned_text = normalize_resume_text(raw_text)
 
+            content_hash = hashlib.sha256()
+            with resume_file.path.open("rb") as source_file:
+                for chunk in iter(lambda: source_file.read(1024 * 1024), b""):
+                    content_hash.update(chunk)
+
             file_stem = (
                 f"{resume_file.path.stem}"
-                f"__{resume_file.file_type}"
+                f"__{resume_file.file_type}__{content_hash.hexdigest()}"
             )
 
             file_name = f"{file_stem}.txt"
@@ -114,7 +120,6 @@ class ResumeExtractionEngine:
             structured_file = self.structured_folder / f"{file_stem}.json"
 
             total_sections = 0
-            average_confidence = 0.0
             analysis_error = ""
             structured_output_path = ""
 
@@ -137,16 +142,6 @@ class ResumeExtractionEngine:
                     text_regions=analysis_regions
                 )
 
-                validation_data = {
-                    section_name: {
-                        "confidence": validation.confidence,
-                        "is_valid": validation.is_valid,
-                        "warnings": validation.warnings
-                    }
-                    for section_name, validation
-                    in analysis.validation.items()
-                }
-
                 key_fields = extract_structured_fields(
                     analysis.sections,
                     getattr(result, "hyperlinks", []) or []
@@ -163,9 +158,7 @@ class ResumeExtractionEngine:
                         "page_errors": getattr(result, "page_errors", []),
                     },
                     "sections": analysis.sections,
-                    "validation": validation_data,
-                    "total_sections": analysis.total_sections,
-                    "average_confidence": analysis.average_confidence
+                    "total_sections": analysis.total_sections
                 }
 
                 structured_file.write_text(
@@ -177,20 +170,30 @@ class ResumeExtractionEngine:
                     encoding="utf-8"
                 )
 
+                try:
+                    personal_data_id = save_parsed_resume(structured_data)
+                    print(
+                        "Saved to database "
+                        f"(personal_data id: {personal_data_id})"
+                    )
+                except Exception as error:
+                    self.logger.exception(
+                        "Database save failed: %s", resume_file.path.name
+                    )
+                    print(
+                        f"Database save failed for {resume_file.path.name}: {error}"
+                    )
+
                 total_sections = analysis.total_sections
-                average_confidence = analysis.average_confidence
                 structured_output_path = str(structured_file)
 
                 self.logger.info(
-                    "Resume analysis completed: %s | Sections: %d | "
-                    "Average confidence: %.2f",
+                    "Resume analysis completed: %s | Sections: %d",
                     resume_file.path.name,
-                    total_sections,
-                    average_confidence
+                    total_sections
                 )
 
                 print(f"Sections detected: {total_sections}")
-                print(f"Average confidence: {average_confidence}")
                 print(f"Structured JSON saved: {structured_file}")
 
             except Exception as error:
@@ -207,23 +210,29 @@ class ResumeExtractionEngine:
             processing_result = ProcessingResult(
                 file_name=resume_file.path.name,
                 file_type=resume_file.file_type,
-                successful=True,
+                successful=not analysis_error,
                 extracted_characters=len(cleaned_text),
                 output_path=str(cleaned_file),
                 needs_ocr_review=needs_ocr,
                 structured_output_path=structured_output_path,
                 total_sections=total_sections,
-                average_confidence=average_confidence,
                 analysis_error=analysis_error,
                 ocr_pages=getattr(result, "ocr_pages", []),
                 page_methods=getattr(result, "page_methods", [])
             )
 
-            self.logger.info(
-                "SUCCESS: %s | Characters: %d",
-                resume_file.path.name,
-                len(cleaned_text)
-            )
+            if processing_result.successful:
+                self.logger.info(
+                    "SUCCESS: %s | Characters: %d",
+                    resume_file.path.name,
+                    len(cleaned_text)
+                )
+            else:
+                self.logger.warning(
+                    "PARTIAL: %s | Text extracted, structured analysis failed: %s",
+                    resume_file.path.name,
+                    analysis_error,
+                )
 
             if needs_ocr:
                 self.logger.warning(
@@ -231,10 +240,16 @@ class ResumeExtractionEngine:
                     resume_file.path.name
                 )
 
-            print(
-                f"SUCCESS: {processing_result.extracted_characters} "
-                "characters extracted"
-            )
+            if processing_result.successful:
+                print(
+                    f"SUCCESS: {processing_result.extracted_characters} "
+                    "characters extracted and structured"
+                )
+            else:
+                print(
+                    f"PARTIAL: {processing_result.extracted_characters} "
+                    "characters extracted; structured analysis failed"
+                )
             print(f"Raw text saved: {raw_file}")
             print(f"Cleaned text saved: {cleaned_file}")
 

@@ -19,6 +19,7 @@ class ScanReport:
 
 
 SUPPORTED_FORMATS = {".pdf", ".docx", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"}
+MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024
 
 
 def validate_pdf(file_path: Path) -> bool:
@@ -88,9 +89,15 @@ def scan_resume_folder(folder_path: Path) -> ScanReport:
             continue
 
         try:
-            if file_path.stat().st_size == 0:
+            file_size = file_path.stat().st_size
+            if file_size == 0:
                 skipped_files.append(
                     (file_path.name, "Empty file")
+                )
+                continue
+            if file_size > MAX_FILE_SIZE_BYTES:
+                skipped_files.append(
+                    (file_path.name, "File exceeds the 5 MB size limit")
                 )
                 continue
         except OSError:

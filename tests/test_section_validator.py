@@ -16,7 +16,7 @@ class TestSectionValidator(unittest.TestCase):
             "Python, Java, SQL, Django, FastAPI"
         )
         self.assertTrue(result.is_valid)
-        self.assertGreaterEqual(result.confidence, 60)
+        self.assertFalse(hasattr(result, "confidence"))
 
     def test_valid_education(self):
         result = validate_section(
@@ -43,12 +43,10 @@ class TestSectionValidator(unittest.TestCase):
     def test_empty_content(self):
         result = validate_section("education", "")
         self.assertFalse(result.is_valid)
-        self.assertEqual(result.confidence, 0)
 
     def test_unknown_section(self):
         result = validate_section("unknown_section", "Some content")
         self.assertFalse(result.is_valid)
-        self.assertEqual(result.confidence, 0)
 
     def test_short_content(self):
         result = validate_section("education", "B.Tech")
@@ -81,7 +79,7 @@ class TestSectionValidator(unittest.TestCase):
         results = validate_sections(sections)
 
         self.assertEqual(len(results), 3)
-        self.assertTrue(results["technical_skills"].is_valid)
+        self.assertFalse(results["technical_skills"].is_valid)
         self.assertTrue(results["education"].is_valid)
         self.assertTrue(results["experience"].is_valid)
 

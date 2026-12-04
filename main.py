@@ -2,6 +2,7 @@
 from pathlib import Path
 
 from src.resume_parser.extraction_engine import ResumeExtractionEngine
+from src.resume_parser.database import create_tables
 
 # Project directory
 BASE_DIR = Path(__file__).resolve().parent
@@ -21,6 +22,9 @@ def main():
     if not RESUME_FOLDER.exists():
         print(f"Resume folder not found: {RESUME_FOLDER}")
         return
+
+    # Ensure the SQLAlchemy tables exist before saving parsed resume data.
+    create_tables()
 
     # Initialize extraction engine
     engine = ResumeExtractionEngine(

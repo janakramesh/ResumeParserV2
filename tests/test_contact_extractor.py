@@ -45,6 +45,18 @@ class TestPhoneExtraction(unittest.TestCase):
             ["+918551826442"]
         )
 
+    def test_year_range_and_score_are_not_extracted_as_phone(self):
+        text = (
+            "PHONE: 9963264089\n"
+            "YEAR PERCENTAGE/CGPA\n"
+            "2021-2023 7.6"
+        )
+
+        self.assertEqual(
+            extract_phone_numbers(text),
+            ["+919963264089"],
+        )
+
 
 class TestAddressExtraction(unittest.TestCase):
 

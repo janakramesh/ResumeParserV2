@@ -12,7 +12,6 @@ class ResumeAnalysis:
     sections: dict[str, str] = field(default_factory=dict)
     validation: dict = field(default_factory=dict)
     total_sections: int = 0
-    average_confidence: float = 0.0
 
 
 def analyze_resume(
@@ -25,7 +24,7 @@ def analyze_resume(
     1. Identify section headings.
     2. Split the resume into sections.
     3. Validate each recognized section.
-    4. Calculate average confidence.
+    4. Return section validation results.
     """
 
     if not isinstance(text, str):
@@ -46,18 +45,8 @@ def analyze_resume(
 
     validation = validate_sections(recognized_sections)
 
-    if validation:
-        average_confidence = round(
-            sum(result.confidence for result in validation.values())
-            / len(validation),
-            2,
-        )
-    else:
-        average_confidence = 0.0
-
     return ResumeAnalysis(
         sections=sections,
         validation=validation,
         total_sections=len(recognized_sections),
-        average_confidence=average_confidence,
     )

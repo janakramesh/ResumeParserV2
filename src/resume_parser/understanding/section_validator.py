@@ -91,7 +91,6 @@ SECTION_PATTERNS = {
 @dataclass
 class SectionValidation:
     section_name: str
-    confidence: int
     is_valid: bool
     warnings: list[str] = field(default_factory=list)
 
@@ -116,7 +115,6 @@ def validate_section(section_name: str, content: str) -> SectionValidation:
     if section_name not in SECTION_PATTERNS:
         return SectionValidation(
             section_name=section_name,
-            confidence=0,
             is_valid=False,
             warnings=["Unrecognized section name"],
         )
@@ -124,12 +122,10 @@ def validate_section(section_name: str, content: str) -> SectionValidation:
     if not content:
         return SectionValidation(
             section_name=section_name,
-            confidence=0,
             is_valid=False,
             warnings=["Section has no content"],
         )
 
-    score = 40
     validation_warnings = []
 
     # Check for section-specific content indicators.
@@ -139,9 +135,7 @@ def validate_section(section_name: str, content: str) -> SectionValidation:
         for pattern in patterns
     )
 
-    if has_matching_content:
-        score += 30
-    else:
+    if not has_matching_content:
         validation_warnings.append(
             "No strong content indicators found for this section"
         )
@@ -160,26 +154,23 @@ def validate_section(section_name: str, content: str) -> SectionValidation:
         or "|" in content
     )
 
-    if has_structure:
-        score += 15
-    else:
+    if not has_structure:
         validation_warnings.append(
             "Section contains very little structured content"
         )
 
-    if len(content) >= 20:
-        score += 15
-    else:
+    if len(content) < 20:
         validation_warnings.append("Section content is unusually short")
-
-    # Very short content should not be considered reliable.
-    if len(content) < 10:
-        score = min(score, 50)
 
     return SectionValidation(
         section_name=section_name,
-        confidence=score,
-        is_valid=score >= 60,
+        is_valid=(
+            len(content) >= 10
+            and (
+                has_matching_content
+                or (has_structure and len(content) >= 20)
+            )
+        ),
         warnings=validation_warnings,
     )
 

@@ -122,9 +122,7 @@ form.addEventListener("submit", async (event) => {
             file_type: parsedData.file_type || null,
             extraction: parsedData.extraction || {},
             sections: parsedData.sections || {},
-            validation: parsedData.validation || {},
             total_sections: parsedData.total_sections || 0,
-            average_confidence: parsedData.average_confidence || 0,
         },
     };
 
